@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5eb">
+  <meta name="description" content="小旗数学实验室，小学生可以直接使用的分数与几何互动工具。">
+  <title>小旗数学实验室</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      --paper: #f5f5eb;
+      --ink: #1c342b;
+      --muted: #4e655a;
+      --green: #205c48;
+      --border: #dce5d7;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    .shell { max-width: 1160px; padding: clamp(20px, 5vw, 64px); margin: 0 auto; }
+    .hero { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 5px 0 30px; border-bottom: 1px solid var(--border); }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(1.85rem, 5.2vw, 3.35rem); letter-spacing: -.05em; line-height: 1.14; }
+    .hero p { margin-top: 10px; color: var(--muted); font-size: clamp(.9rem, 2vw, 1rem); line-height: 1.65; }
+    .emblem { display: grid; place-items: center; width: clamp(58px, 12vw, 103px); aspect-ratio: 1; flex: none; background: var(--green); border-radius: 25%; }
+    .flag { width: 44%; height: 52%; border-left: 3px solid #e9f7d7; position: relative; }
+    .flag::after { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 64%; background: #cce7a5; clip-path: polygon(0 0, 100% 10%, 76% 50%, 100% 90%, 0 100%); }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 22px 0 18px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 7px; }
+    .filters button { border: 1px solid var(--border); color: var(--ink); background: #fff; border-radius: 100px; min-height: 44px; padding: 7px 15px; font: inherit; font-weight: 650; font-size: .87rem; cursor: pointer; }
+    .filters button[aria-pressed="true"] { color: #fff; background: var(--green); border-color: var(--green); }
+    .search { flex: 0 1 275px; min-width: 190px; }
+    .search input { font: inherit; width: 100%; min-height: 44px; padding: 8px 13px; border: 1px solid var(--border); border-radius: 11px; background: #fff; color: var(--ink); }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 255px), 1fr)); gap: 15px; }
+    .card { display: flex; flex-direction: column; min-height: 252px; text-decoration: none; color: var(--ink); border: 1px solid var(--border); border-radius: 17px; background: #fff; overflow: hidden; }
+    .card:hover { border-color: #8dac9a; }
+    :focus-visible { outline: 3px solid #3f8e6e; outline-offset: 3px; }
+    .visual { display: grid; place-items: center; height: 116px; min-height: 116px; background: #e8eddf; }
+    .visual[data-type="wall"] { background: #e2eff0; }
+    .visual[data-type="bricks"] { background: #f6eccd; }
+    .visual[data-type="net"] { background: #e3efe0; }
+    .visual > span { display: block; }
+    .visual[data-type="wall"] > span {
+      width: 105px; height: 64px; border: 1.5px solid #36666c; border-radius: 4px; position: relative;
+      background:
+        repeating-linear-gradient(90deg, transparent 0 calc(100% / 2 - 1px), #36666c calc(100% / 2 - 1px) 50%) 0 0 / 100% 20px no-repeat,
+        repeating-linear-gradient(90deg, transparent 0 calc(100% / 3 - 1px), #36666c calc(100% / 3 - 1px) calc(100% / 3)) 0 20px / 100% 20px no-repeat,
+        repeating-linear-gradient(90deg, transparent 0 calc(100% / 4 - 1px), #36666c calc(100% / 4 - 1px) 25%) 0 40px / 100% 100% no-repeat,
+        repeating-linear-gradient(0deg, #a8d3d5 0 19px, #36666c 19px 20px);
+    }
+    .visual[data-type="wall"] > span::after { content: ""; position: absolute; background: #a33b30; width: 3px; left: calc(50% - 1.5px); top: -8px; bottom: -8px; border-radius: 3px; }
+    .visual[data-type="bricks"] > span { width: 122px; height: 32px; background: linear-gradient(90deg, #de9851 0 50%, #a7c783 50% 83.333%, #73b7ca 83.333%); border: 1.5px solid #645432; border-radius: 5px; box-shadow: 0 7px 0 #decba4; position: relative; }
+    .visual[data-type="bricks"] > span::before, .visual[data-type="bricks"] > span::after { content: ""; position: absolute; width: 1.5px; height: 100%; background: #645432; left: 50%; }
+    .visual[data-type="bricks"] > span::after { left: 83.333%; }
+    .visual[data-type="net"] > span { width: 22px; height: 22px; border-radius: 2px; background: #42866b; transform: translateY(-11px); box-shadow: 0 -22px #7cbfa1, -22px 0 #7cbfa1, 22px 0 #e4b36b, 0 22px #80a9ca, 0 44px #a796c3; }
+    .card-copy { display: flex; flex: 1; flex-direction: column; gap: 7px; padding: 16px; }
+    .card h2 { font-size: 1.14rem; line-height: 1.35; }
+    .card p { color: var(--muted); line-height: 1.6; font-size: .89rem; }
+    .card .open { display: block; margin-top: auto; padding-top: 6px; font-size: .86rem; font-weight: 700; color: var(--green); }
+    .notice { padding: 24px 0; color: var(--muted); }
+    @media (max-width: 620px) {
+      .hero { gap: 12px; padding-bottom: 20px; }
+      .toolbar { padding-top: 16px; }
+      .search { flex: 1 0 100%; }
+    }
+  </style>
+  <script defer src="tools.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <div>
+        <h1>小旗数学实验室</h1>
+        <p>选一个工具，动手试一试。</p>
+      </div>
+      <span class="emblem" aria-hidden="true"><span class="flag"></span></span>
+    </header>
+    <section aria-label="数学工具">
+      <div class="toolbar">
+        <div id="filters" class="filters" role="group" aria-label="按主题筛选"></div>
+        <label class="search">
+          <span class="visually-hidden">搜索工具</span>
+          <input id="query" type="search" placeholder="搜索工具" autocomplete="off">
+        </label>
+      </div>
+      <div id="cards" class="cards"></div>
+      <p id="empty" class="notice" hidden>没有找到符合条件的工具。可以换个词，或选择「全部」。</p>
+      <span id="results-count" class="visually-hidden" role="status"></span>
+      <noscript><p class="notice">请开启 JavaScript 以使用工具库。</p></noscript>
+    </section>
+  </main>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const filters = document.querySelector('#filters');
+      const cards = document.querySelector('#cards');
+      const query = document.querySelector('#query');
+      const empty = document.querySelector('#empty');
+      const count = document.querySelector('#results-count');
+      const topics = [...new Set(mathTools.map((tool) => tool.topic))];
+      let selected = '';
+
+      function makeCard(tool) {
+        const link = document.createElement('a');
+        link.className = 'card';
+        link.href = tool.page;
+        const illustration = document.createElement('div');
+        illustration.className = 'visual';
+        illustration.dataset.type = tool.illustration || '';
+        illustration.setAttribute('aria-hidden', 'true');
+        illustration.append(document.createElement('span'));
+        const copy = document.createElement('div');
+        copy.className = 'card-copy';
+        const heading = document.createElement('h2');
+        heading.textContent = tool.title;
+        const description = document.createElement('p');
+        description.textContent = tool.description;
+        const action = document.createElement('span');
+        action.className = 'open';
+        action.textContent = '打开工具 →';
+        action.setAttribute('aria-hidden', 'true');
+        copy.append(heading, description, action);
+        link.append(illustration, copy);
+        return link;
+      }
+
+      function render() {
+        const words = query.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const visible = mathTools.filter((tool) => {
+          if (selected && tool.topic !== selected) return false;
+          const searchable = [tool.title, tool.topic, tool.description, tool.keywords].join(' ').toLowerCase();
+          return words.every((word) => searchable.includes(word));
+        });
+        cards.replaceChildren(...visible.map(makeCard));
+        empty.hidden = visible.length > 0;
+        count.textContent = '找到 ' + visible.length + ' 个工具';
+      }
+
+      for (const topic of ['', ...topics]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = topic || '全部';
+        button.setAttribute('aria-pressed', topic === selected);
+        button.addEventListener('click', () => {
+          const previous = filters.querySelector('[aria-pressed="true"]');
+          previous.setAttribute('aria-pressed', 'false');
+          selected = topic;
+          button.setAttribute('aria-pressed', 'true');
+          render();
+        });
+        filters.append(button);
+      }
+      query.addEventListener('input', render);
+      render();
+    });
+  </script>
+</body>
+</html>

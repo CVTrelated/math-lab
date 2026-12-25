@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="点选分数砖，把不同的分数拼成 1 或四分之三。">
+<title>分数砖拼拼看</title>
+<style>
+  :root {
+    color-scheme: light;
+    font-family: system-ui, "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #edf3f9;
+    color: #193351;
+    --ink: #2a4766;
+    --blue: #215c95;
+    --red: #b3222c;
+    --stroke: #b4c6d9;
+    --tail: clamp(1.55rem, 6vw, 2.75rem);
+    --row: clamp(2.75rem, 6.8vw, 3.08rem);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { width: min(calc(100% - 1.25rem), 52rem); margin: auto; padding: 1.1rem 0 1.4rem; }
+  h1 { font-size: clamp(1.55rem, 5vw, 2.25rem); line-height: 1.15; margin: 0 0 .7rem; }
+  p { margin: 0; line-height: 1.5; }
+  button { font: inherit; color: inherit; }
+  button:not(:disabled) { cursor: pointer; }
+  button:focus-visible { outline: 3px solid #0b64ad; outline-offset: 2px; z-index: 3; }
+  [hidden] { display: none !important; }
+  .challenges { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .65rem; }
+  .challenge, .action {
+    min-height: 44px; border: 1px solid #8ea8c3; border-radius: .6rem;
+    padding: .4rem .75rem; background: #fff; font-weight: 650;
+  }
+  .challenge[aria-pressed="true"] { background: #e0ecfc; border-color: #315a86; box-shadow: inset 0 0 0 1px #315a86; }
+  .instructions { margin-bottom: .7rem; }
+  .board { background: #fff; border: 1px solid #c7d6e5; border-radius: .85rem; padding: .65rem; }
+  .axis { position: relative; width: calc(100% - var(--tail)); height: 1.45rem; }
+  .axis-label { position: absolute; top: 0; font-size: .9rem; font-weight: 750; }
+  .axis-label.start { left: 0; }
+  .axis-label.whole { right: 0; transform: translateX(45%); }
+  .axis-label.goal { left: 75%; transform: translateX(-50%); color: var(--blue); }
+  .chart { position: relative; overflow: hidden; padding: 1px 0; }
+  .assembly { height: 3.15rem; position: relative; margin-bottom: .65rem; }
+  .scale, .wall, .overlays { width: calc(100% - var(--tail)); }
+  .scale { position: absolute; height: 100%; left: 0; top: 0; }
+  .empty-strip { background: #f9fbfe; border: 2px solid var(--ink); border-radius: .32rem; }
+  .pieces { display: flex; align-items: stretch; }
+  .piece {
+    flex: 0 0 var(--width); padding: 0; border: 1px solid var(--ink);
+    border-left-width: 0; background: var(--tile); margin-block: 2px;
+    display: grid; place-items: center; min-width: 0;
+  }
+  .piece:first-child { border-left-width: 1px; }
+  .wall { border-left: 1px solid var(--ink); border-top: 1px solid var(--ink); }
+  .row { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); }
+  .unit, .brick {
+    min-width: 0; height: var(--row); border: 0; border-right: 1px solid var(--ink);
+    border-bottom: 1px solid var(--ink); display: grid; place-items: center;
+    background: #f8fbff; padding: 0; position: relative;
+  }
+  .unit { background: #dce9f8; font-weight: 750; }
+  .row:nth-child(even) .brick { background: #edf4fc; }
+  .brick[aria-pressed="true"] { background: var(--tile); border-bottom: 3px solid var(--blue); }
+  .brick[aria-pressed="true"]::after {
+    content: "✓"; position: absolute; top: .14rem; right: .14rem; color: #17436e; font-size: .7rem;
+  }
+  .fraction { display: inline-grid; justify-items: center; min-width: .9em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .fraction > span:first-child { width: 100%; text-align: center; border-bottom: 1px solid currentColor; padding-bottom: .1em; }
+  .fraction > span:last-child { padding-top: .1em; }
+  .overlays { position: absolute; inset: 0 auto 0 0; pointer-events: none; }
+  .guide { position: absolute; top: 0; bottom: 0; width: 0; transform: translateX(-50%); }
+  #goal-guide { left: 75%; border-left: 2px dashed var(--blue); }
+  #ruler { left: min(var(--position, 0%), calc(100% + var(--tail) - 4px)); border-left: 3px solid var(--red); }
+  .mark {
+    position: absolute; width: .53rem; height: .53rem; border-radius: 50%;
+    border: 1px solid #fff; background: var(--red); transform: translate(-50%, -50%);
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .7rem; }
+  #check { background: #184d82; color: #fff; border-color: #184d82; }
+  .action:disabled, #check:disabled { color: #627287; background: #eef2f7; border-color: #d2dce8; cursor: default; }
+  .help { margin-top: .5rem; font-size: .9rem; color: #435a74; }
+  #feedback { margin-top: .55rem; font-weight: 650; }
+  #feedback:empty { display: none; }
+  #feedback[data-tone="success"] { color: #145d3d; }
+  #found { margin: .55rem 0 0; padding-left: 1.25rem; color: #374f69; }
+  #found li { line-height: 1.5; }
+  @media (min-width: 38rem) { main { padding-top: 1.65rem; } .board { padding: .9rem; } }
+  @media (max-width: 365px) { .brick[aria-pressed="true"]::after { content: none; } }
+</style>
+<style>
+.math-lab-back { display:inline-flex; align-items:center; min-height:40px; margin:0 0 .45rem; color:#245746; font-size:.875rem; font-weight:650; text-underline-offset:.18em; }
+.math-lab-back:focus-visible { outline:3px solid #3f8e6e; outline-offset:3px; }
+@media print { .math-lab-back { display:none; } }
+</style>
+</head>
+<body>
+<main>
+    <a class="math-lab-back" href="index.html">← 返回数学实验室</a>
+  <h1>分数砖拼拼看</h1>
+  <div class="challenges" role="group" aria-label="选择任务">
+    <button class="challenge" type="button" data-mode="one" aria-pressed="true">拼成 1</button>
+    <button class="challenge" type="button" data-mode="quarter" aria-pressed="false">四分之三的两种拼法</button>
+  </div>
+  <p id="instructions" class="instructions">选几块大小都不同的砖，拼成 1。先看红线，再按「检查」。</p>
+  <section class="board" aria-label="分数砖操作区">
+    <div class="axis" aria-hidden="true">
+      <span class="axis-label start">0</span>
+      <span class="axis-label goal" id="goal-label" hidden>3/4</span>
+      <span class="axis-label whole">1</span>
+    </div>
+    <div class="chart">
+      <div class="assembly" aria-label="拼接带">
+        <div class="scale empty-strip" aria-hidden="true"></div>
+        <div class="scale pieces" id="pieces" role="group" aria-label="已选砖块，按选取顺序排列"></div>
+      </div>
+      <div class="wall" id="wall" role="group" aria-label="分数墙"></div>
+      <div class="overlays" aria-hidden="true">
+        <div class="guide" id="goal-guide" hidden></div>
+        <div class="guide" id="ruler"></div>
+        <div id="marks"></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="action" type="button" id="check" disabled>检查</button>
+      <button class="action" type="button" id="undo" disabled>撤销上一块</button>
+      <button class="action" type="button" id="clear" disabled>清空拼接带</button>
+    </div>
+    <p class="help">点分数墙选砖。再点墙上已选的砖，或点拼接带里的砖，就能取回。</p>
+    <p id="feedback" role="status" aria-live="polite"></p>
+    <ol id="found" aria-label="已经找到的不同拼法" hidden></ol>
+  </section>
+</main>
+<script>
+  "use strict";
+
+  const WHOLE = 2520;
+  const challenges = {
+    one: { target: WHOLE, label: "1", distinct: true,
+      prompt: "选几块大小都不同的砖，拼成 1。先看红线，再按「检查」。" },
+    quarter: { target: WHOLE * 3 / 4, label: "四分之三", distinct: false,
+      prompt: "试着用两种方法拼成四分之三。砖块一样、只换顺序，算同一种拼法。" }
+  };
+  const palette = ["#d0e6fa", "#d7eadc", "#f7e5b8", "#ecdff5", "#c9e8ea", "#fae1d7", "#e0e4fa", "#dcebc6"];
+  const session = {
+    one: { selected: [], answers: new Map(), feedback: "", tone: "" },
+    quarter: { selected: [], answers: new Map(), feedback: "", tone: "" }
+  };
+  let mode = "one";
+
+  const wall = document.getElementById("wall");
+  const pieces = document.getElementById("pieces");
+  const ruler = document.getElementById("ruler");
+  const marks = document.getElementById("marks");
+  const goalGuide = document.getElementById("goal-guide");
+  const goalLabel = document.getElementById("goal-label");
+  const feedback = document.getElementById("feedback");
+  const found = document.getElementById("found");
+  const instructions = document.getElementById("instructions");
+  const check = document.getElementById("check");
+  const undo = document.getElementById("undo");
+  const clear = document.getElementById("clear");
+  const challengeButtons = Array.from(document.querySelectorAll("[data-mode]"));
+  const bricks = new Map();
+
+  function fraction(denominator) {
+    const number = document.createElement("span");
+    number.className = "fraction";
+    const numerator = document.createElement("span");
+    numerator.textContent = "1";
+    const bottom = document.createElement("span");
+    bottom.textContent = String(denominator);
+    number.append(numerator, bottom);
+    return number;
+  }
+
+  function makeWall() {
+    for (let denominator = 1; denominator <= 9; denominator += 1) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.style.setProperty("--count", denominator);
+      for (let column = 1; column <= denominator; column += 1) {
+        if (denominator === 1) {
+          const whole = document.createElement("div");
+          whole.className = "unit";
+          whole.textContent = "1";
+          row.append(whole);
+          continue;
+        }
+        const key = denominator + "-" + column;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "brick";
+        button.dataset.key = key;
+        button.style.setProperty("--tile", palette[denominator - 2]);
+        button.setAttribute("aria-label", denominator + "分之一，第" + column + "块");
+        button.append(fraction(denominator));
+        bricks.set(key, { button, denominator });
+        row.append(button);
+      }
+      wall.append(row);
+    }
+  }
+
+  function currentTotal() {
+    return session[mode].selected.reduce((sum, key) => sum + WHOLE / bricks.get(key).denominator, 0);
+  }
+
+  function renderRuler(total) {
+    const left = (total / WHOLE * 100) + "%";
+    ruler.style.setProperty("--position", left);
+    const nextMarks = [];
+    if (total <= WHOLE) {
+      for (let denominator = 1; denominator <= 9; denominator += 1) {
+        if (total % (WHOLE / denominator) !== 0) continue;
+        const mark = document.createElement("span");
+        mark.className = "mark";
+        mark.style.left = left;
+        mark.style.top = "calc(3.15rem + .65rem + 1px + var(--row) * " + (denominator - .5) + ")";
+        nextMarks.push(mark);
+      }
+    }
+    marks.replaceChildren(...nextMarks);
+  }
+
+  function renderPieces(selected) {
+    const nextPieces = [];
+    let prior = 0;
+    for (const key of selected) {
+      const { denominator } = bricks.get(key);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "piece";
+      button.dataset.key = key;
+      button.style.setProperty("--width", (100 / denominator) + "%");
+      button.style.setProperty("--tile", palette[denominator - 2]);
+      button.setAttribute("aria-label", "取回" + denominator + "分之一砖");
+      if (prior >= WHOLE) button.tabIndex = -1;
+      button.append(fraction(denominator));
+      nextPieces.push(button);
+      prior += WHOLE / denominator;
+    }
+    pieces.replaceChildren(...nextPieces);
+  }
+
+  function render() {
+    const current = session[mode];
+    const selected = new Set(current.selected);
+    challengeButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === mode)));
+    instructions.textContent = challenges[mode].prompt;
+    goalGuide.hidden = goalLabel.hidden = mode !== "quarter";
+    for (const [key, { button }] of bricks) button.setAttribute("aria-pressed", String(selected.has(key)));
+    renderPieces(current.selected);
+    renderRuler(currentTotal());
+    check.disabled = undo.disabled = clear.disabled = selected.size === 0;
+    feedback.textContent = current.feedback;
+    feedback.dataset.tone = current.tone;
+    found.replaceChildren(...Array.from(current.answers.values(), expression => {
+      const entry = document.createElement("li");
+      entry.textContent = expression;
+      return entry;
+    }));
+    found.hidden = current.answers.size === 0;
+  }
+
+  function changeSelection(nextSelection) {
+    const current = session[mode];
+    current.selected = nextSelection;
+    current.feedback = "";
+    current.tone = "";
+    render();
+  }
+
+  function checkSolution() {
+    const challenge = challenges[mode];
+    const current = session[mode];
+    const total = currentTotal();
+    const denominators = current.selected.map(key => bricks.get(key).denominator);
+    current.tone = "";
+    if (total < challenge.target) {
+      current.feedback = "还差一些。看看红线和目标线之间，还能接上哪一块。";
+    } else if (total > challenge.target) {
+      current.feedback = "超过了" + challenge.label + "。可以取回一块，看看换成多大的砖合适。";
+    } else if (challenge.distinct && new Set(denominators).size !== denominators.length) {
+      current.feedback = "长度刚好是 1。再看看哪些砖一样大，这题要求每块大小都不同。";
+    } else if (mode === "one") {
+      current.feedback = "刚好拼成 1，而且每块砖的大小都不同。";
+      current.tone = "success";
+    } else {
+      const signature = denominators.slice().sort((a, b) => a - b).join(",");
+      if (current.answers.has(signature)) {
+        current.feedback = "长度刚好。这组砖已经记录过了。换一组砖试试。";
+      } else {
+        current.answers.set(signature, denominators.map(value => "1/" + value).join(" ＋ ") + " ＝ 3/4");
+        current.feedback = current.answers.size === 1
+          ? "刚好拼成四分之三。再找一组不同的砖。"
+          : "刚好拼成四分之三。你已经找到至少两种拼法。";
+        current.tone = "success";
+      }
+    }
+    render();
+  }
+
+  makeWall();
+  wall.addEventListener("click", event => {
+    const brick = event.target.closest("[data-key]");
+    if (!brick) return;
+    const key = brick.dataset.key;
+    const selected = session[mode].selected;
+    changeSelection(selected.includes(key) ? selected.filter(item => item !== key) : [...selected, key]);
+  });
+  pieces.addEventListener("click", event => {
+    const piece = event.target.closest("[data-key]");
+    if (!piece) return;
+    const key = piece.dataset.key;
+    changeSelection(session[mode].selected.filter(item => item !== key));
+    bricks.get(key).button.focus();
+  });
+  undo.addEventListener("click", () => {
+    changeSelection(session[mode].selected.slice(0, -1));
+    if (undo.disabled) challengeButtons.find(button => button.dataset.mode === mode).focus();
+  });
+  clear.addEventListener("click", () => {
+    changeSelection([]);
+    challengeButtons.find(button => button.dataset.mode === mode).focus();
+  });
+  check.addEventListener("click", checkSolution);
+  challengeButtons.forEach(button => button.addEventListener("click", () => {
+    mode = button.dataset.mode;
+    render();
+  }));
+  render();
+</script>
+</body>
+</html>

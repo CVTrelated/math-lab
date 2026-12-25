@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f4ef">
+  <title>正方体展开实验室</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1b2a26; --muted: #4b5d55; --paper: #f3f4ef;
+      --line: #dce3d9; --green: #225b48; --green-soft: #e8f0e6;
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    button, input { font: inherit; }
+    button {
+      min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: white;
+      color: inherit; cursor: pointer; padding: 8px 12px; font-weight: 650; font-size: .875rem;
+      touch-action: manipulation;
+    }
+    button:not(:disabled):hover { background: var(--green-soft); }
+    button:focus-visible, input:focus-visible { outline: 3px solid #469d7b; outline-offset: 2px; }
+    button:disabled { cursor: default; opacity: .5; }
+    .shell { max-width: 1460px; margin: auto; padding: clamp(18px, 3vw, 40px); }
+    .masthead { display: flex; align-items: center; gap: 15px; margin-bottom: 24px; }
+    .mark { display: grid; grid-template-columns: repeat(3, 8px); grid-template-rows: repeat(3, 8px);
+      gap: 2px; place-content: center; flex: 0 0 50px; height: 50px; border-radius: 14px;
+      background: var(--green); }
+    .mark span { border-radius: 2px; background: #bce4a7; }
+    .mark span:nth-child(1) { grid-area: 1 / 2; }
+    .mark span:nth-child(2) { grid-area: 2 / 1; }
+    .mark span:nth-child(3) { grid-area: 2 / 2; background: #e0f4ca; }
+    .mark span:nth-child(4) { grid-area: 2 / 3; }
+    .mark span:nth-child(5) { grid-area: 3 / 2; }
+    h1 { font-size: clamp(1.55rem, 3.55vw, 2.35rem); line-height: 1.18; margin: 0; letter-spacing: -.035em; }
+    p { margin: 0; }
+    .masthead p { margin-top: 6px; color: var(--muted); font-size: .9rem; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; align-items: start; }
+    .scene, .controls { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #fff; }
+    .scene-header, .scene-footer { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; }
+    .scene-header { min-height: 59px; }
+    .scene-header strong { font-size: .9rem; }
+    .views { display: flex; gap: 6px; }
+    .views button[aria-pressed="true"], .mobile-views button[aria-pressed="true"] {
+      background: var(--green-soft); color: #194637; border-color: #bad1c4;
+    }
+    .mobile-views { display: none; }
+    .view-grid { display: grid; grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); border-top: 1px solid var(--line); }
+    .view-pane { min-width: 0; }
+    .view-pane + .view-pane { border-left: 1px solid var(--line); }
+    .view-pane h2 { font-size: .82rem; margin: 0; padding: 9px 13px; line-height: 1.5; }
+    .viewport { position: relative; height: clamp(310px, 53vh, 570px); isolation: isolate; }
+    .real-pane .viewport { background: radial-gradient(ellipse at 45% 28%, #f2f0e7, #e3e7dc 77%); }
+    .diagram-pane .viewport { background: #fbfcf9; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: pan-y pinch-zoom; }
+    .hint { position: absolute; inset: auto 10px 12px; text-align: center; pointer-events: none; }
+    .hint span { display: inline-block; padding: 5px 10px; border-radius: 30px; color: #304a40; font-size: .75rem; background: #f9fcf5; }
+    .turn-toolbar { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px 13px; padding: 9px 12px; border-top: 1px solid var(--line); }
+    .turn-label { color: var(--muted); font-size: .79rem; white-space: nowrap; }
+    .turn-buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+    .turn-buttons button { padding: 7px 10px; white-space: nowrap; }
+    .turn-buttons span { color: var(--green); margin-right: .2em; }
+    .turn-buttons .reset-view { color: var(--green); background: var(--green-soft); }
+    .scene-footer { font-size: .78rem; color: var(--muted); min-height: 46px; border-top: 1px solid var(--line); }
+    .opacity-bar { display: flex; align-items: center; gap: 10px; margin: 0 13px; padding: 3px 0; }
+    .opacity-bar label { font-size: .82rem; font-weight: 700; white-space: nowrap; }
+    .opacity-bar output { flex: 0 0 3em; text-align: end; }
+    .opacity-bar input[type="range"] { flex: 1; min-width: 55px; margin: 0; }
+    .key { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+    .swatch { width: 16px; height: 2px; border-radius: 2px; background: #365047; }
+    .swatch.hidden { background: repeating-linear-gradient(90deg, #747a78 0 4px, transparent 4px 7px); }
+    .swatch.cut { background: #ca392d; }
+    .swatch.detached { height: 10px; background: #ed7c70; }
+    .controls { padding: 16px; }
+    .controls section + section { border-top: 1px solid var(--line); margin-top: 15px; padding-top: 15px; }
+    .controls h2 { font-size: 1rem; margin: 0 0 8px; }
+    .status { min-height: 70px; background: var(--green-soft); border-radius: 12px; padding: 11px 12px; }
+    .status strong { display: block; font-size: .9rem; }
+    .status p { font-size: .84rem; line-height: 1.5; color: #3d594c; margin-top: 4px; }
+    .range-title { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: .875rem; font-weight: 700; }
+    output { font-size: .8rem; color: var(--green); font-variant-numeric: tabular-nums; }
+    input[type="range"] { display: block; width: 100%; margin: 3px 0 0; height: 34px; accent-color: var(--green); }
+    .range-ends { display: flex; justify-content: space-between; font-size: .74rem; color: var(--muted); }
+    .actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 8px; margin-top: 12px; }
+    .actions .primary { background: var(--green); border-color: var(--green); color: #fff; }
+    .actions .primary:not(:disabled):hover { background: #174635; }
+    .edge-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .edge-grid button { padding: 5px 0; font-size: .8rem; white-space: nowrap; }
+    .edge-grid button[data-cut="true"] { color: #952b26; background: #ffefea; border-color: #f3bdb5; opacity: .82; }
+    .edge-grid button[data-hover="true"]:not(:disabled) { color: #174635; background: #d9efca; border-color: #78a994; }
+    .counter { display: block; margin-top: 8px; color: var(--muted); font-size: .8rem; }
+    @media (max-width: 1000px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .viewport { height: clamp(300px, 48vh, 485px); }
+    }
+    @media (max-width: 710px) {
+      .shell { padding: 15px; }
+      .masthead { margin-bottom: 15px; gap: 10px; }
+      .masthead p { font-size: .79rem; }
+      .mark { flex-basis: 43px; height: 43px; border-radius: 11px; }
+      .workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .viewport { height: clamp(275px, 49vh, 500px); }
+      .scene-header { padding: 7px 10px; }
+      .scene-header strong { display: none; }
+      .mobile-views { display: flex; gap: 5px; }
+      .view-grid { display: block; }
+      .view-pane h2 { display: none; }
+      .view-pane + .view-pane { border-left: 0; }
+      .scene:not(.show-schematic) .diagram-pane, .scene:not(.show-schematic) .hidden-key,
+      .scene.show-schematic .real-pane { display: none; }
+      .scene-footer { padding: 8px 10px; }
+      .turn-toolbar { padding: 8px 10px; gap: 5px; }
+      .turn-buttons { width: 100%; }
+      .turn-buttons button { padding-inline: 4px; }
+      .opacity-bar { margin: 0 10px; }
+      .opacity-bar input[type="range"] { flex: 1; }
+      .controls { padding: 12px; }
+      .edge-grid { grid-template-columns: repeat(6, minmax(0,1fr)); }
+    }
+    @media (max-width: 360px) {
+      .edge-grid { grid-template-columns: repeat(4, 1fr); }
+      .scene-header button { padding-inline: 9px; }
+    }
+  </style>
+<style>
+.math-lab-back { display:inline-flex; align-items:center; min-height:40px; margin:0 0 .45rem; color:#245746; font-size:.875rem; font-weight:650; text-underline-offset:.18em; }
+.math-lab-back:focus-visible { outline:3px solid #3f8e6e; outline-offset:3px; }
+@media print { .math-lab-back { display:none; } }
+</style>
+</head>
+<body>
+  <main class="shell">
+    <a class="math-lab-back" href="index.html">← 返回数学实验室</a>
+    <header class="masthead">
+      <span class="mark" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
+      <div><h1>正方体展开实验室</h1><p>剪开一条边，看看纸面会怎样动。</p></div>
+    </header>
+    <div class="workspace">
+      <section class="scene" aria-label="正方体操作区">
+        <div class="scene-header">
+          <strong>观察正方体</strong>
+          <div class="mobile-views" role="group" aria-label="切换观察图">
+            <button id="real-view" type="button" aria-pressed="true">实物</button>
+            <button id="schematic-view" type="button" aria-pressed="false">示意</button>
+          </div>
+          <div class="views" role="group" aria-label="观察角度">
+            <button id="perspective" type="button" aria-pressed="true">立体</button>
+          </div>
+        </div>
+        <div class="view-grid">
+          <section class="view-pane real-pane" aria-label="实物操作图">
+            <h2>实物操作图</h2>
+            <div class="viewport">
+              <canvas id="scene" aria-label="实物操作图。点可见边剪开，也可使用编号按钮。"></canvas>
+              <div class="hint" aria-hidden="true"><span>点可见边剪开</span></div>
+            </div>
+          </section>
+          <section class="view-pane diagram-pane" aria-label="结构示意图">
+            <h2>结构示意图</h2>
+            <div class="viewport">
+              <canvas id="diagram" aria-label="与实物同步的示意图。被遮挡的边用灰色虚线表示。"></canvas>
+              <div class="hint" aria-hidden="true"><span>虚线表示被挡住的边</span></div>
+            </div>
+            <div class="opacity-bar">
+              <label for="opacity">示意面不透明度</label>
+              <input id="opacity" type="range" min="0" max="100" value="20">
+              <output id="opacity-value" for="opacity">20%</output>
+            </div>
+          </section>
+        </div>
+        <div class="turn-toolbar">
+          <span class="turn-label">每次转动 15°</span>
+          <div class="turn-buttons" role="group" aria-label="逐步转动正方体">
+            <button type="button" id="turn-left" aria-label="向左转 15 度"><span aria-hidden="true">←</span>左转</button>
+            <button type="button" id="turn-right" aria-label="向右转 15 度"><span aria-hidden="true">→</span>右转</button>
+            <button type="button" id="turn-up" aria-label="向上转 15 度"><span aria-hidden="true">↑</span>上转</button>
+            <button type="button" id="turn-down" aria-label="向下转 15 度"><span aria-hidden="true">↓</span>下转</button>
+            <button type="button" id="reset-view" class="reset-view" aria-label="复原视角" title="回到初始观察角度">复原</button>
+          </div>
+        </div>
+        <div class="scene-footer" aria-label="图例">
+          <span class="key"><span class="swatch"></span>可见的边</span>
+          <span class="key hidden-key"><span class="swatch hidden"></span>被挡住的边</span>
+          <span class="key"><span class="swatch cut"></span>剪口</span>
+          <span class="key"><span class="swatch detached"></span>脱落的纸片</span>
+        </div>
+      </section>
+      <aside class="controls" aria-label="操作与提示">
+        <section>
+          <h2>这一步发生了什么</h2>
+          <div class="status" role="status" aria-live="polite" aria-atomic="true">
+            <strong id="status-title">从任意一条边开始</strong>
+            <p id="status-detail">A 面放在桌面上。试着剪开它旁边某个面的三条边。</p>
+          </div>
+        </section>
+        <section>
+          <h2>按编号剪边</h2>
+          <div id="edge-grid" class="edge-grid" role="group" aria-label="选择要剪开的边"></div>
+          <span id="counter" class="counter">已剪 0 / 12 条边</span>
+          <div class="actions">
+            <button type="button" data-action="undo" disabled>撤回一刀</button>
+            <button type="button" data-action="restore" class="primary" disabled>自动复原为正方体</button>
+          </div>
+        </section>
+        <section aria-label="复原设置">
+          <label class="range-title" for="speed">复原速度 <output id="speed-value" for="speed">慢速</output></label>
+          <input id="speed" type="range" min="1" max="3" value="1" aria-valuetext="慢速">
+          <div class="range-ends" aria-hidden="true"><span>慢</span><span>快</span></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <script>
+    'use strict';
+    const $ = (selector) => document.querySelector(selector);
+    const add = (a, b) => a.map((n, i) => n + b[i]);
+    const sub = (a, b) => a.map((n, i) => n - b[i]);
+    const scale = (a, k) => a.map((n) => n * k);
+    const dot = (a, b) => a.reduce((sum, n, i) => sum + n * b[i], 0);
+    const cross = ([a, b, c], [x, y, z]) => [b * z - c * y, c * x - a * z, a * y - b * x];
+    const length = (v) => Math.hypot(...v);
+    const unit = (v) => scale(v, 1 / length(v));
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const mean = (points) => scale(points.reduce(add, [0, 0, 0]), 1 / points.length);
+    const smooth = (t) => t * t * (3 - 2 * t);
+    const EPS = 1e-6;
+
+    function rotate(point, origin, axis, angle) {
+      const v = sub(point, origin);
+      const c = Math.cos(angle);
+      return add(origin, add(add(scale(v, c), scale(cross(axis, v), Math.sin(angle))),
+        scale(axis, dot(axis, v) * (1 - c))));
+    }
+
+    function axisRotation(axis, angle) {
+      return [Math.cos(angle / 2), ...scale(axis, Math.sin(angle / 2))];
+    }
+
+    function combineRotation([a, ...u], [b, ...v]) {
+      return [a * b - dot(u, v), ...add(add(scale(v, a), scale(u, b)), cross(u, v))];
+    }
+
+    function rotateDirection([w, ...axis], vector) {
+      const twice = scale(cross(axis, vector), 2);
+      return add(vector, add(scale(twice, w), cross(axis, twice)));
+    }
+
+    function orbitRotation(yaw, pitch) {
+      return combineRotation(axisRotation([0, 1, 0], yaw), axisRotation([1, 0, 0], -pitch));
+    }
+
+    function square(center, u, v) {
+      return [add(sub(center, u), scale(v, -1)), add(add(center, u), scale(v, -1)),
+        add(add(center, u), v), add(sub(center, u), v)];
+    }
+
+    const faces = [
+      { name: 'A', color: '156, 210, 153', points: square([0, 0, 0], [1, 0, 0], [0, 0, 1]) },
+      { name: 'B', color: '102, 204, 234', points: square([0, 1, 1], [1, 0, 0], [0, 1, 0]) },
+      { name: 'C', color: '254, 193, 119', points: square([1, 1, 0], [0, 0, -1], [0, 1, 0]) },
+      { name: 'D', color: '191, 169, 253', points: square([0, 1, -1], [-1, 0, 0], [0, 1, 0]) },
+      { name: 'E', color: '240, 155, 202', points: square([-1, 1, 0], [0, 0, 1], [0, 1, 0]) },
+      { name: 'F', color: '255, 225, 128', points: square([0, 2, 0], [1, 0, 0], [0, 0, -1]) },
+    ];
+    const closedPose = faces.map(({ points }) => points);
+    const edges = [];
+    const faceEdges = faces.map(() => []);
+    for (let a = 0; a < faces.length; a++) {
+      for (let b = a + 1; b < faces.length; b++) {
+        const ai = [];
+        const bi = [];
+        closedPose[a].forEach((p, i) => {
+          const j = closedPose[b].findIndex((q) => length(sub(p, q)) < EPS);
+          if (j !== -1) { ai.push(i); bi.push(j); }
+        });
+        if (ai.length !== 2) continue;
+        const edge = { id: edges.length, a, b, ai, bi, label: faces[a].name + '–' + faces[b].name };
+        edges.push(edge);
+        faceEdges[a].push(edge);
+        faceEdges[b].push(edge);
+      }
+    }
+    const sides = (edge, face) => face === edge.a ? edge.ai : edge.bi;
+    const other = (edge, face) => face === edge.a ? edge.b : edge.a;
+    const normal = (p) => unit(cross(sub(p[1], p[0]), sub(p[3], p[0])));
+    const faceNames = (group) => [...group].sort().map((i) => faces[i].name).join('、');
+
+    function connected(root, cuts, skip = -1) {
+      const found = new Set([root]);
+      const queue = [root];
+      for (const face of queue) {
+        for (const edge of faceEdges[face]) {
+          const neighbor = other(edge, face);
+          if (cuts.has(edge.id) || edge.id === skip || found.has(neighbor)) continue;
+          found.add(neighbor);
+          queue.push(neighbor);
+        }
+      }
+      return found;
+    }
+
+    function intervalsOverlap(a, b) {
+      return Math.min(Math.max(...a), Math.max(...b)) - Math.max(Math.min(...a), Math.min(...b)) > EPS;
+    }
+
+    function cutInterval(points, distances, axis) {
+      const values = [];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        if (Math.abs(distances[i]) < EPS) values.push(dot(axis, points[i]));
+        if (distances[i] * distances[j] < -EPS * EPS) {
+          const t = distances[i] / (distances[i] - distances[j]);
+          values.push(dot(axis, add(points[i], scale(sub(points[j], points[i]), t))));
+        }
+      }
+      return values;
+    }
+
+    // Interior contacts matter here. Faces may meet on their paper edges.
+    function intersects(a, b) {
+      const an = normal(a);
+      const bn = normal(b);
+      const direction = cross(an, bn);
+      const aDistance = a.map((p) => dot(bn, sub(p, b[0])));
+      if (length(direction) < EPS) {
+        if (Math.abs(aDistance[0]) > EPS) return false;
+        const axes = [sub(a[1], a[0]), sub(a[3], a[0]), sub(b[1], b[0]), sub(b[3], b[0])];
+        return axes.every((axis) => intervalsOverlap(a.map((p) => dot(axis, p)), b.map((p) => dot(axis, p))));
+      }
+      const bDistance = b.map((p) => dot(an, sub(p, a[0])));
+      const straddles = (d) => Math.min(...d) < -EPS && Math.max(...d) > EPS;
+      return straddles(aDistance) && straddles(bDistance)
+        && intervalsOverlap(cutInterval(a, aDistance, direction), cutInterval(b, bDistance, direction));
+    }
+
+    function makeMotion(before, group, move, duration) {
+      const sample = (t) => before.map((points, i) => group.has(i) ? points.map((p) => move(p, t)) : points);
+      return { before, sample, after: sample(1), duration };
+    }
+
+    function placeDetached(poses, group) {
+      const paper = [...group].flatMap((i) => poses[i]);
+      const rest = poses.flatMap((points, i) => group.has(i) ? [] : points);
+      const directions = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+      const center = sub(mean(paper), mean(rest));
+      const options = directions.map((d) => {
+        const distance = Math.max(.85, Math.max(...rest.map((p) => dot(p, d)))
+          - Math.min(...paper.map((p) => dot(p, d))) + .65);
+        return { d, distance, cost: distance - dot(center, d) * .28 };
+      });
+      const { d, distance } = options.sort((a, b) => a.cost - b.cost)[0];
+      const travel = scale(d, distance);
+      const drop = -Math.min(...paper.map((p) => p[1]));
+      return makeMotion(poses, group, (p, t) => add(p, add(scale(travel, t), [0, drop * t + .24 * Math.sin(Math.PI * t), 0])), 670);
+    }
+
+    function findHinges(cuts, roots) {
+      const result = [];
+      for (const root of roots) {
+        const component = connected(root, cuts);
+        for (const edge of edges) {
+          if (cuts.has(edge.id) || !component.has(edge.a)) continue;
+          const fixed = connected(root, cuts, edge.id);
+          if (fixed.has(edge.a) && fixed.has(edge.b)) continue;
+          const parent = fixed.has(edge.a) ? edge.a : edge.b;
+          const child = other(edge, parent);
+          result.push({ edge, parent, child, group: connected(child, cuts, edge.id) });
+        }
+      }
+      return result.sort((a, b) => a.group.size - b.group.size);
+    }
+
+    function openHinge(poses, { edge, parent, child, group }) {
+      const [p, q] = sides(edge, parent).map((i) => poses[parent][i]);
+      const axis = unit(sub(q, p));
+      const from = normal(poses[child]);
+      const to = normal(poses[parent]);
+      const angle = Math.atan2(dot(axis, cross(from, to)), dot(from, to));
+      if (Math.abs(angle) < EPS) return null;
+      const motion = makeMotion(poses, group, (point, t) => rotate(point, p, axis, angle * t), 570);
+      const stops = Math.ceil(Math.abs(angle) / (Math.PI / 24));
+      for (let k = 1; k <= stops; k++) {
+        const trial = motion.sample(k / stops);
+        for (const i of group) {
+          if (trial[i].some((point) => point[1] < -EPS)) return null;
+          for (let j = 0; j < faces.length; j++) {
+            if (!group.has(j) && intersects(trial[i], trial[j])) return null;
+          }
+        }
+      }
+      return motion;
+    }
+
+    let state = { poses: closedPose, cuts: new Set(), roots: [0] };
+    let pose = state.poses;
+    let red = new Set();
+    const history = [];
+    let task = null;
+    let highlighted = -1;
+    let flash = -1;
+    let alpha = .20;
+    let needsRender = true;
+    const initialRotation = orbitRotation(.63, .27);
+    const view = { rotation: initialRotation, target: initialRotation, mode: 'perspective' };
+    const turnQueue = [];
+    let turnMotion = null;
+    const canvas = $('#scene');
+    const diagram = $('#diagram');
+    const edgeButtons = edges.map((edge) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = edge.label;
+      button.setAttribute('aria-label', '剪开 ' + edge.label + ' 边');
+      button.addEventListener('click', () => cut(edge));
+      button.addEventListener('pointerenter', () => { highlighted = edge.id; updateHighlights(); });
+      button.addEventListener('pointerleave', clearHighlight);
+      button.addEventListener('focus', () => { highlighted = edge.id; updateHighlights(); });
+      button.addEventListener('blur', clearHighlight);
+      $('#edge-grid').append(button);
+      return button;
+    });
+
+    function tell(title, detail) {
+      $('#status-title').textContent = title;
+      $('#status-detail').textContent = detail;
+    }
+
+    function clearHighlight() {
+      highlighted = -1;
+      updateHighlights();
+    }
+
+    function updateHighlights() {
+      edgeButtons.forEach((button, i) => { button.dataset.hover = i === highlighted; });
+      needsRender = true;
+    }
+
+    function controls() {
+      needsRender = true;
+      edgeButtons.forEach((button, i) => {
+        const done = state.cuts.has(i);
+        button.disabled = done || !!task;
+        button.dataset.cut = done;
+        button.setAttribute('aria-label', edges[i].label + (done ? ' 边已剪开' : ' 边，剪开'));
+      });
+      $('#counter').textContent = '已剪 ' + state.cuts.size + ' / 12 条边';
+      document.querySelectorAll('[data-action="undo"]').forEach((button) => {
+        button.disabled = !!task || !history.length;
+      });
+      document.querySelectorAll('[data-action="restore"]').forEach((button) => {
+        button.disabled = task ? task.mode !== 'restore' : !history.length;
+        button.textContent = task?.mode === 'restore' ? (task.paused ? '继续复原' : '暂停复原') : '自动复原为正方体';
+      });
+    }
+
+    function cut(edge) {
+      if (task || state.cuts.has(edge.id)) return;
+      const before = state;
+      const cuts = new Set(before.cuts).add(edge.id);
+      const roots = [...before.roots];
+      const componentRoot = roots.find((root) => connected(root, before.cuts).has(edge.a));
+      const anchored = connected(componentRoot, cuts);
+      let stages = [];
+      let poses = before.poses;
+      let detached = null;
+      const flipped = new Set();
+      if (anchored.has(edge.a) !== anchored.has(edge.b)) {
+        const newRoot = anchored.has(edge.a) ? edge.b : edge.a;
+        detached = connected(newRoot, cuts);
+        roots.push(newRoot);
+        const motion = placeDetached(poses, detached);
+        stages.push(motion);
+        poses = motion.after;
+      }
+      const hinges = findHinges(cuts, roots);
+      let moved;
+      do {
+        moved = false;
+        for (const hinge of hinges) {
+          const motion = openHinge(poses, hinge);
+          if (!motion) continue;
+          stages.push(motion);
+          poses = motion.after;
+          for (const face of hinge.group) flipped.add(face);
+          moved = true;
+        }
+      } while (moved);
+      if (!stages.length) {
+        stages = [makeMotion(poses, new Set(), (p) => p, 320)];
+      }
+      red = new Set(roots.slice(1).flatMap((root) => [...connected(root, cuts)]));
+      state = { poses, cuts, roots };
+      const record = { before, after: state, stages, edge };
+      history.push(record);
+      flash = edge.id;
+      clearHighlight();
+      tell('剪开 ' + edge.label + ' 边', detached ? faceNames(detached) + ' 面已经脱落，标为红色。'
+        : flipped.size ? faceNames(flipped) + ' 面沿保留的折痕翻开。' : '剪口已标红，其他相连的边仍拉住纸面。');
+      start(record, 'cut', false);
+    }
+
+    function start(record, mode, reverse) {
+      task = { record, mode, reverse, index: reverse ? record.stages.length - 1 : 0, elapsed: 0, paused: false };
+      controls();
+    }
+
+    function beginReverse(mode) {
+      const last = history.at(-1);
+      if (!last) return;
+      flash = last.edge.id;
+      tell('正在接回 ' + last.edge.label + ' 边', '观察纸面怎样沿原来的折痕回去。');
+      start(last, mode, true);
+    }
+
+    function finish() {
+      const { mode, record, reverse } = task;
+      task = null;
+      flash = -1;
+      if (reverse) {
+        history.pop();
+        state = record.before;
+        pose = state.poses;
+        red = new Set(state.roots.slice(1).flatMap((root) => [...connected(root, state.cuts)]));
+        if (mode === 'restore' && history.length) {
+          pauseBetweenSteps();
+        } else {
+          tell(history.length ? '已接回 ' + record.edge.label + ' 边' : '复原完成',
+            history.length ? '可以继续剪开其他的边。' : '六个面重新合成正方体，可以换一条边开始。');
+        }
+      } else {
+        pose = state.poses;
+        const together = connected(0, state.cuts);
+        if (together.size === 6 && pose.every((points) => points.every((p) => Math.abs(p[1]) < EPS))) {
+          tell('正方体已摊平', '六个面仍连在一起。可以用方向按钮调整观察角度。');
+        }
+      }
+      controls();
+    }
+
+    function pauseBetweenSteps() {
+      task = { mode: 'restore', wait: 240, paused: false };
+    }
+
+    function updateAnimation(dt) {
+      if (!task || task.paused) return;
+      const rates = [.52, .85, 1.35];
+      const elapsed = dt * (task.mode === 'restore' ? rates[+$('#speed').value - 1] : 1);
+      if (task.wait !== undefined) {
+        task.wait -= elapsed;
+        if (task.wait <= 0) beginReverse('restore');
+        return;
+      }
+      const motion = task.record.stages[task.index];
+      task.elapsed = Math.min(motion.duration, task.elapsed + elapsed);
+      const t = smooth(task.elapsed / motion.duration);
+      pose = motion.sample(task.reverse ? 1 - t : t);
+      if (task.elapsed !== motion.duration) return;
+      task.elapsed = 0;
+      task.index += task.reverse ? -1 : 1;
+      if (task.index < 0 || task.index === task.record.stages.length) finish();
+    }
+
+    document.querySelectorAll('[data-action="undo"]').forEach((button) => {
+      button.addEventListener('click', () => { if (!task) beginReverse('undo'); });
+    });
+    document.querySelectorAll('[data-action="restore"]').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (!task) beginReverse('restore');
+        else if (task.mode === 'restore') {
+          task.paused = !task.paused;
+          controls();
+        }
+      });
+    });
+    $('#opacity').addEventListener('input', (event) => {
+      alpha = +event.target.value / 100;
+      $('#opacity-value').value = event.target.value + '%';
+      needsRender = true;
+    });
+    $('#speed').addEventListener('input', (event) => {
+      const speed = ['慢速', '中速', '快速'][+event.target.value - 1];
+      $('#speed-value').value = speed;
+      event.target.setAttribute('aria-valuetext', speed);
+    });
+
+    function resetView() {
+      view.mode = 'perspective';
+      turnQueue.length = 0;
+      turnMotion = null;
+      view.target = initialRotation;
+      markView();
+    }
+
+    function queueTurn(axis, space = 'view') {
+      turnQueue.push({ axis, space });
+      view.mode = 'custom';
+      markView();
+    }
+
+    function updateTurn(now) {
+      if (!turnMotion && turnQueue.length) {
+        const { axis, space } = turnQueue.shift();
+        const start = view.rotation;
+        const inverted = space === 'world' && rotateDirection(start, [0, 1, 0])[1] < -EPS;
+        turnMotion = { axis: inverted ? scale(axis, -1) : axis, space, start, beganAt: now };
+      }
+      if (!turnMotion) return false;
+      const { axis, space, start, beganAt } = turnMotion;
+      const progress = Math.min(1, (now - beganAt) / 190);
+      const delta = axisRotation(axis, Math.PI / 12 * smooth(progress));
+      // World-up turns preserve elevation. Screen-right turns tilt the view.
+      view.rotation = unit(space === 'world' ? combineRotation(delta, start) : combineRotation(start, delta));
+      if (progress === 1) {
+        view.target = view.rotation;
+        turnMotion = null;
+      }
+      return true;
+    }
+
+    function viewIsTurning() {
+      return 1 - Math.abs(dot(view.rotation, view.target)) > 1e-8;
+    }
+
+    function easeView() {
+      const sign = dot(view.rotation, view.target) < 0 ? -1 : 1;
+      view.rotation = unit(add(scale(view.rotation, .75), scale(view.target, sign * .25)));
+      if (!viewIsTurning()) view.rotation = view.target;
+    }
+
+    function markView() {
+      $('#perspective').setAttribute('aria-pressed', view.mode === 'perspective');
+      needsRender = true;
+    }
+    function switchPane(showSchematic) {
+      $('.scene').classList.toggle('show-schematic', showSchematic);
+      $('#real-view').setAttribute('aria-pressed', !showSchematic);
+      $('#schematic-view').setAttribute('aria-pressed', showSchematic);
+      needsRender = true;
+    }
+
+    function bindViewButton(selector, activate) {
+      const button = $(selector);
+      let touch = null;
+      let lastTouch = -Infinity;
+      button.addEventListener('click', (event) => {
+        const followsTouch = event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents;
+        if (!(followsTouch && event.timeStamp - lastTouch < 700)) activate();
+      });
+      button.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'touch') touch = event;
+      });
+      button.addEventListener('pointercancel', () => { touch = null; });
+      button.addEventListener('pointerup', (event) => {
+        if (!touch || touch.pointerId !== event.pointerId) return;
+        const movement = Math.hypot(touch.clientX - event.clientX, touch.clientY - event.clientY);
+        touch = null;
+        if (movement <= 8 && button.contains(document.elementFromPoint(event.clientX, event.clientY))) {
+          lastTouch = event.timeStamp;
+          activate();
+        }
+      });
+    }
+
+    bindViewButton('#perspective', resetView);
+    bindViewButton('#real-view', () => switchPane(false));
+    bindViewButton('#schematic-view', () => switchPane(true));
+    bindViewButton('#turn-left', () => queueTurn([0, 1, 0], 'world'));
+    bindViewButton('#turn-right', () => queueTurn([0, -1, 0], 'world'));
+    bindViewButton('#turn-up', () => queueTurn([1, 0, 0]));
+    bindViewButton('#turn-down', () => queueTurn([-1, 0, 0]));
+    bindViewButton('#reset-view', resetView);
+
+    const panes = new Map([canvas, diagram].map((element) => [element, {
+      ctx: element.getContext('2d'), w: 0, h: 0, ratio: 1, x: 0, y: 0, s: 0,
+    }]));
+    let hitEdges = [];
+    const resize = new ResizeObserver((entries) => {
+      for (const { target, contentRect } of entries) {
+        const pane = panes.get(target);
+        pane.w = contentRect.width;
+        pane.h = contentRect.height;
+        pane.ratio = Math.min(devicePixelRatio || 1, 2);
+        pane.s = 0;
+        target.width = Math.round(pane.w * pane.ratio);
+        target.height = Math.round(pane.h * pane.ratio);
+      }
+      needsRender = true;
+    });
+    for (const element of panes.keys()) resize.observe(element);
+
+    function viewBasis() {
+      const right = rotateDirection(view.rotation, [1, 0, 0]);
+      const up = rotateDirection(view.rotation, [0, 1, 0]);
+      const forward = rotateDirection(view.rotation, [0, 0, 1]);
+      return (p) => ({ x: dot(p, right), y: dot(p, up), z: dot(p, forward) });
+    }
+
+    const mixPoint = (a, b, t) => ({
+      x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t,
+    });
+    const turnAt = (a, b, p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+
+    function clipPolygon(points, signedDistance) {
+      const output = [];
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i];
+        const b = points[(i + 1) % points.length];
+        const from = signedDistance(a);
+        const to = signedDistance(b);
+        if (from >= 0) output.push(a);
+        if ((from >= 0) !== (to >= 0)) output.push(mixPoint(a, b, from / (from - to)));
+      }
+      return output;
+    }
+
+    function clipInterval(interval, from, to) {
+      if (from < 0 && to < 0) return false;
+      if (from < 0) interval[0] = Math.max(interval[0], from / (from - to));
+      if (to < 0) interval[1] = Math.min(interval[1], from / (from - to));
+      return interval[1] - interval[0] > EPS;
+    }
+
+    function bounds(points) {
+      const xs = points.map((p) => p.x);
+      const ys = points.map((p) => p.y);
+      return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
+    }
+
+    function edgeSlices(a, b, surfaces) {
+      if (Math.hypot(a.x - b.x, a.y - b.y) < EPS) return [];
+      const covered = [];
+      for (const face of surfaces) {
+        if (!face.sides.length) continue;
+        const interval = [0, 1];
+        const behind = clipInterval(interval, face.depth(a) - a.z - EPS, face.depth(b) - b.z - EPS);
+        if (behind && face.sides.every((distance) => clipInterval(interval, distance(a), distance(b)))) {
+          covered.push(interval);
+        }
+      }
+      const sections = [];
+      let from = 0;
+      for (const [start, end] of covered.sort((u, v) => u[0] - v[0])) {
+        if (end <= from + EPS) continue;
+        if (start > from + EPS) sections.push({ from, to: start, hidden: false });
+        const previous = sections.at(-1);
+        if (previous?.hidden && start <= from + EPS) previous.to = end;
+        else sections.push({ from: Math.max(start, from), to: end, hidden: true });
+        from = end;
+      }
+      if (from < 1 - EPS) sections.push({ from, to: 1, hidden: false });
+      return sections.map(({ from, to, hidden }) => ({ a: mixPoint(a, b, from), b: mixPoint(a, b, to), hidden }));
+    }
+
+    function projectScene(toView) {
+      const surfaces = pose.map((square, i) => {
+        const points = square.map(toView);
+        const n = toView(normal(square));
+        const center = toView(mean(square));
+        const sides = Math.abs(n.z) < EPS ? [] : points.map((a, j) => {
+          const b = points[(j + 1) % points.length];
+          return (p) => Math.sign(n.z) * turnAt(a, b, p);
+        });
+        const depth = (p) => center.z - ((p.x - center.x) * n.x + (p.y - center.y) * n.y) / n.z;
+        return { i, points, n, center, sides, depth, bounds: bounds(points) };
+      });
+      const sections = [];
+      for (const edge of edges) {
+        const cut = state.cuts.has(edge.id);
+        const a = edge.ai.map((j) => pose[edge.a][j]);
+        const b = edge.bi.map((j) => pose[edge.b][j]);
+        const separated = cut && a.some((p, j) => length(sub(p, b[j])) > EPS);
+        for (const pair of separated ? [a, b] : [a]) {
+          const [p, q] = pair.map(toView);
+          for (const slice of edgeSlices(p, q, surfaces)) sections.push({ ...slice, edge, cut });
+        }
+      }
+      return { surfaces, sections, extent: bounds(surfaces.flatMap(({ points }) => points)) };
+    }
+
+    function applyPath(ctx, points) {
+      points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+      ctx.closePath();
+    }
+
+    function drawLine(ctx, a, b, color, width, dashes = []) {
+      ctx.beginPath();
+      ctx.setLineDash(dashes);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function drawBadge(ctx, center, index, radius, muted) {
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, radius, 0, 2 * Math.PI);
+      ctx.fillStyle = muted ? '#f4f5f1' : '#293e35';
+      ctx.fill();
+      ctx.fillStyle = muted ? '#616966' : '#ffffff';
+      ctx.font = '750 ' + Math.round(radius * 1.22) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(faces[index].name, center.x, center.y + .5);
+    }
+
+    function aheadOf(surface, blocker) {
+      if (surface === blocker || !blocker.sides.length) return [];
+      const a = surface.bounds;
+      const b = blocker.bounds;
+      if (a.left >= b.right || b.left >= a.right || a.bottom >= b.top || b.bottom >= a.top) return [];
+      return clipPolygon(blocker.points, (p) => blocker.depth(p) - surface.depth(p) - EPS);
+    }
+
+    function drawSolid(pane, surfaces, screen, toView) {
+      const { ctx, w, h, s } = pane;
+      const floorVisibility = clamp(toView([0, 1, 0]).z * 4, 0, 1);
+      if (floorVisibility > 0) {
+        ctx.save();
+        ctx.globalAlpha = floorVisibility;
+        ctx.beginPath();
+        for (const square of pose) {
+          const shadow = square.map(([x, y, z]) => screen(toView([x + y * .32, -.028, z - y * .36])));
+          if (turnAt(shadow[0], shadow[1], shadow[2]) < 0) shadow.reverse();
+          applyPath(ctx, shadow);
+        }
+        ctx.fillStyle = 'rgba(53, 65, 47, .14)';
+        ctx.shadowBlur = 13;
+        ctx.shadowColor = 'rgba(52, 64, 50, .27)';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const light = unit([-.45, .85, .30]);
+      for (const face of surfaces) {
+        if (!face.sides.length) continue;
+        const screenPoints = face.points.map(screen);
+        ctx.save();
+        ctx.beginPath();
+        applyPath(ctx, screenPoints);
+        ctx.clip();
+        // Subtract closer footprints before filling or lettering the paper.
+        for (const blocker of surfaces) {
+          const polygon = aheadOf(face, blocker);
+          if (polygon.length < 3) continue;
+          ctx.beginPath();
+          ctx.rect(0, 0, w, h);
+          applyPath(ctx, polygon.map(screen));
+          ctx.clip('evenodd');
+        }
+        const facing = scale(normal(pose[face.i]), Math.sign(face.n.z));
+        const diffuse = .77 + .23 * Math.max(0, dot(facing, light));
+        const color = red.has(face.i) ? [236, 108, 101] : faces[face.i].color.split(', ').map(Number);
+        ctx.fillStyle = 'rgb(' + color.map((c) => Math.round(c * diffuse)).join(', ') + ')';
+        ctx.fillRect(0, 0, w, h);
+        if (Math.abs(face.n.z) > .11) {
+          const radius = clamp(s * .16, 9, 16);
+          drawBadge(ctx, screen(face.center), face.i, radius, false);
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawSchematic(pane, surfaces, screen) {
+      const { ctx, w, h, s } = pane;
+      for (let x = w / 2 % 24; x < w; x += 24) {
+        drawLine(ctx, { x, y: 0 }, { x, y: h }, '#e9ede6', .75);
+      }
+      for (let y = h / 2 % 24; y < h; y += 24) {
+        drawLine(ctx, { x: 0, y }, { x: w, y }, '#e9ede6', .75);
+      }
+      for (const face of [...surfaces].sort((a, b) => a.center.z - b.center.z)) {
+        ctx.beginPath();
+        applyPath(ctx, face.points.map(screen));
+        ctx.fillStyle = 'rgba(' + (red.has(face.i) ? '236, 108, 101' : faces[face.i].color) + ',' + alpha + ')';
+        ctx.fill();
+      }
+      const badges = surfaces.filter((f) => Math.abs(f.n.z) > .11).map((face) => ({
+        face, muted: surfaces.some((other) => other !== face && other.sides.length
+          && other.depth(face.center) > face.center.z + EPS && other.sides.every((side) => side(face.center) >= 0)),
+      }));
+      for (const { face, muted } of badges) {
+        const center = screen(face.center);
+        if (muted && badges.some((b) => !b.muted && Math.hypot(
+          b.face.center.x - face.center.x, b.face.center.y - face.center.y) * s < 25)) continue;
+        drawBadge(ctx, center, face.i, clamp(s * (muted ? .115 : .14), 8, 13), muted);
+      }
+    }
+
+    function drawPane(element, model, toView) {
+      const pane = panes.get(element);
+      const { ctx, w, h, ratio } = pane;
+      if (!w || !h) return false;
+      const real = element === canvas;
+      const { left, right, bottom, top } = model.extent;
+      const targetX = (left + right) / 2;
+      const targetY = (bottom + top) / 2;
+      const targetScale = Math.min((w - 44) / Math.max(right - left, EPS), (h - 76) / Math.max(top - bottom, EPS),
+        Math.min(w, h) * .25);
+      const factor = pane.s ? .22 : 1;
+      pane.x += (targetX - pane.x) * factor;
+      pane.y += (targetY - pane.y) * factor;
+      pane.s += (targetScale - pane.s) * factor;
+      // Fit the new outline promptly so a turning or detached corner stays in frame.
+      pane.s = Math.min(pane.s, targetScale);
+      const halfWidth = (w / 2 - 12) / pane.s;
+      pane.x = clamp(pane.x, right - halfWidth, left + halfWidth);
+      pane.y = clamp(pane.y, top - (h * .46 - 12) / pane.s, bottom + (h * .54 - 40) / pane.s);
+      const screen = (p) => ({ x: w / 2 + (p.x - pane.x) * pane.s, y: h * .46 - (p.y - pane.y) * pane.s, z: p.z });
+
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (real) drawSolid(pane, model.surfaces, screen, toView);
+      else {
+        drawSchematic(pane, model.surfaces, screen);
+        for (const segment of model.sections) {
+          if (segment.hidden) drawLine(ctx, screen(segment.a), screen(segment.b), '#747a78', 1.45, [5, 5]);
+        }
+      }
+      const visible = model.sections.filter((part) => !part.hidden)
+        .sort((a, b) => Number(a.cut) - Number(b.cut));
+      for (const segment of visible) {
+        const { edge, cut } = segment;
+        const a = screen(segment.a);
+        const b = screen(segment.b);
+        if (real && !cut) hitEdges.push({ a, b, edge });
+        const selected = !cut && !task && edge.id === highlighted;
+        const fresh = cut && edge.id === flash;
+        drawLine(ctx, a, b, cut ? '#c63328' : selected ? '#217b59' : real ? '#435449' : '#384a42',
+          fresh || selected ? 3.8 : cut ? 2.7 : 1.35);
+      }
+      return Math.abs(targetX - pane.x) + Math.abs(targetY - pane.y) > .002 || Math.abs(targetScale - pane.s) > .12;
+    }
+
+    function draw() {
+      const toView = viewBasis();
+      const model = projectScene(toView);
+      hitEdges = [];
+      const realInMotion = drawPane(canvas, model, toView);
+      const diagramInMotion = drawPane(diagram, model, toView);
+      return realInMotion || diagramInMotion;
+    }
+
+    function pointOf(event) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    }
+    function nearest(point, tolerance) {
+      let best = null;
+      for (const hit of hitEdges) {
+        const { a, b } = hit;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const span = dx * dx + dy * dy;
+        if (span < 20) continue;
+        const t = clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / span, 0, 1);
+        const distance = Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy);
+        if (distance > tolerance) continue;
+        const depth = a.z + (b.z - a.z) * t;
+        if (!best || distance < best.distance - 2 || (Math.abs(distance - best.distance) <= 2 && depth > best.depth)) {
+          best = { hit, distance, depth };
+        }
+      }
+      return best?.hit.edge;
+    }
+
+    let edgePress = null;
+
+    canvas.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || !event.isPrimary || task) return;
+      const start = pointOf(event);
+      const tolerance = event.pointerType === 'mouse' ? 13 : 23;
+      const edge = nearest(start, tolerance);
+      if (!edge) return;
+      edgePress = { id: event.pointerId, start, edge, tolerance };
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      const point = pointOf(event);
+      if (edgePress?.id === event.pointerId) {
+        if (Math.hypot(point.x - edgePress.start.x, point.y - edgePress.start.y) > 8) edgePress = null;
+        return;
+      }
+      if (!task && event.pointerType === 'mouse' && !event.buttons) {
+        const id = nearest(point, 13)?.id ?? -1;
+        if (id !== highlighted) {
+          highlighted = id;
+          updateHighlights();
+        }
+        canvas.style.cursor = id === -1 ? 'default' : 'pointer';
+      }
+    });
+    canvas.addEventListener('pointerup', (event) => {
+      if (edgePress?.id !== event.pointerId) return;
+      const { start, edge, tolerance } = edgePress;
+      edgePress = null;
+      const point = pointOf(event);
+      if (Math.hypot(point.x - start.x, point.y - start.y) <= 8 && nearest(point, tolerance) === edge) cut(edge);
+    });
+    function releaseEdge(event) {
+      if (edgePress?.id === event.pointerId) edgePress = null;
+    }
+    canvas.addEventListener('pointercancel', releaseEdge);
+    canvas.addEventListener('lostpointercapture', releaseEdge);
+    canvas.addEventListener('pointerleave', clearHighlight);
+
+    let previousTime = performance.now();
+    function frame(now) {
+      const previousPose = pose;
+      updateAnimation(clamp(now - previousTime, 0, 45));
+      previousTime = now;
+      const settling = !turnMotion && viewIsTurning();
+      if (settling) easeView();
+      const stepping = (!settling || !viewIsTurning()) && updateTurn(now);
+      if (needsRender || settling || stepping || previousPose !== pose) needsRender = draw();
+      requestAnimationFrame(frame);
+    }
+    controls();
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
