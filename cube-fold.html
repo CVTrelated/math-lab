@@ -1,0 +1,2738 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6ef">
+  <title>正方体拼折实验室</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      --paper: #f5f6ef; --card: #fff; --ink: #20322a; --muted: #475e53;
+      --accent: #245d49; --selected: #e5f0e6; --border: #d8e2d7;
+      --tape: #eab455; --tape-ink: #654311; --error: #992f23;
+      background: var(--paper); color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    .shell { max-width: 1320px; margin: auto; padding: clamp(14px, 3vw, 40px); }
+    .masthead { display: flex; align-items: center; gap: 14px; margin-bottom: 19px; }
+    .mark { flex: 0 0 46px; height: 46px; display: grid; grid-template: repeat(3, 8px) / repeat(3, 8px); gap: 2px; place-content: center; background: var(--accent); border-radius: 13px; }
+    .mark i { border-radius: 2px; background: #cbe6ad; }
+    .mark i:nth-child(1) { grid-area: 1 / 2; } .mark i:nth-child(2) { grid-area: 2 / 1; }
+    .mark i:nth-child(3) { grid-area: 2 / 2; } .mark i:nth-child(4) { grid-area: 2 / 3; }
+    .mark i:nth-child(5) { grid-area: 3 / 2; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(1.5rem, 4.2vw, 2.45rem); line-height: 1.15; letter-spacing: -.035em; }
+    .masthead p, .hint { color: var(--muted); font-size: .85rem; line-height: 1.55; }
+    .masthead p { margin-top: 5px; }
+    button, select { font: inherit; color: inherit; }
+    button, select {
+      min-height: 44px; border: 1px solid var(--border); border-radius: 9px; background: var(--card);
+      padding: 7px 11px; font-weight: 650; font-size: .88rem;
+    }
+    button:not(:disabled) { cursor: pointer; }
+    button:disabled { opacity: .5; }
+    button:not(:disabled):hover { border-color: #8bad9a; }
+    button[aria-pressed="true"], button[aria-current="step"] { border-color: #8bad9a; background: var(--selected); color: #184634; }
+    button.primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+    :focus-visible { outline: 3px solid #448a6c; outline-offset: 2px; z-index: 4; }
+    .step-dock { margin-bottom: 13px; }
+    .steps { display: flex; gap: 7px; flex-wrap: wrap; }
+    .steps button { flex: 0 1 auto; }
+    .steps button span { margin-right: .32em; }
+    .steps .new-round { margin-left: auto; color: var(--accent); }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, .85fr); align-items: start; gap: 15px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 15px; min-width: 0; }
+    .board-panel { padding: 14px; }
+    .side-panel { padding: 16px; }
+    .panel h2 { font-size: 1.13rem; }
+    .panel h3 { font-size: .98rem; }
+    .panel h2 + .hint, .panel h3 + .hint { margin-top: 5px; }
+    .tool-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+    .tool-row + .tool-row, .tool-row + p, .hint + .tool-row { margin-top: 10px; }
+    .board-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .board-heading h2 { line-height: 1.25; }
+    .board-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px 12px; margin: 10px 0 6px; color: var(--muted); font-size: .8rem; }
+    .board-meta strong { color: var(--accent); }
+    .board-scroll { background: #eef2ea; border: 1px solid var(--border); border-radius: 12px; overflow: auto; padding: 13px; }
+    .compact-reference { display: none; }
+    .compact-grid { display: grid; position: relative; grid-template-columns: repeat(var(--cols), var(--cell)); grid-auto-rows: var(--cell); isolation: isolate; }
+    .compact-tile { display: grid; place-items: center; background: var(--face); border: 1px solid #536e60; font-size: .75rem; font-weight: 750; }
+    .compact-tile.anchor { outline: 2px dashed #385d8e; outline-offset: -3px; }
+    .compact-tile.picked { box-shadow: inset 0 0 0 2px #215d49; }
+    .compact-tape { position: absolute; transform: translate(-50%, -50%); width: 13px; height: 6px; border-radius: 2px; background: var(--tape); border: 1px solid #aa7521; pointer-events: none; }
+    .compact-tape[data-axis="x"] { width: 6px; height: 13px; }
+    .layout-history { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .layout-history .hint { margin-top: 5px; }
+    .layout-history-list { display: flex; gap: 8px; margin: 8px 0 0; padding: 0 0 5px; list-style: none; overflow-x: auto; }
+    .layout-history-card {
+      flex: 0 0 91px; display: grid; justify-items: center; gap: 5px; padding: 7px 4px;
+      border: 1px solid var(--border); border-radius: 8px; background: #f3f7f0;
+    }
+    .layout-history-frame { display: grid; place-items: center; height: 60px; }
+    .layout-history-shape { display: grid; grid-template-columns: repeat(var(--cols), 10px); grid-auto-rows: 10px; }
+    .layout-history-tile { background: #b2d6a6; box-shadow: inset 0 0 0 .65px #3e614f; }
+    .layout-history-card time { color: var(--muted); font-size: .7rem; white-space: nowrap; }
+    .grid { --cell: clamp(41px, 8.5vw, 61px); display: grid; position: relative; width: max-content; margin: auto; grid-template-columns: repeat(var(--cols), var(--cell)); grid-auto-rows: var(--cell); isolation: isolate; }
+    .cell {
+      padding: 0; margin: 0; min-height: 0; display: grid; place-items: center; border: 0;
+      border-radius: 0; background: #f8faf6; box-shadow: inset 0 0 0 .5px #cbd9cb;
+    }
+    .cell:not(:disabled):hover { background: #e0ecdf; }
+    .cell:disabled { opacity: 1; }
+    .cell.occupied { background: var(--face); box-shadow: inset 0 0 0 1px #466359; font-size: 1rem; }
+    .cell.occupied:not(:disabled):hover { background: var(--face); }
+    .cell.picked, .palette button.picked { box-shadow: inset 0 0 0 3px #1e5844; z-index: 2; }
+    .cell.adjacent-anchor { outline: 2px dashed #385d8e; outline-offset: -5px; }
+    .cell.conflict { box-shadow: inset 0 0 0 3px #a6382c; }
+    .seam {
+      position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center;
+      width: 27px; height: 27px; min-height: 0; padding: 0; z-index: 3;
+      border: 1px solid #a28b5f; color: #573a13; background: #fff8e8; border-radius: 7px;
+      font-size: 1rem; line-height: 1;
+    }
+    .seam.taped { background: var(--tape); border-color: #aa7521; color: var(--tape-ink); }
+    .seam.taped[data-axis="x"] { width: 20px; height: 30px; }
+    .seam.taped[data-axis="y"] { width: 30px; height: 20px; }
+    .seam.taped::before { content: ""; width: 60%; height: 2px; border-top: 1px dashed currentColor; }
+    .seam.taped[data-axis="x"]::before { width: 2px; height: 60%; border-top: 0; border-left: 1px dashed currentColor; }
+    .seam.marker { pointer-events: none; }
+    .seam.active { outline: 2px solid #1e5844; outline-offset: 2px; }
+    .seam.problem { background: #f3947b; border-color: #a6382c; color: #722014; }
+    .palette { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin: 12px 0 10px; }
+    .palette button { padding: 5px 0; background: var(--face); }
+    .palette button[data-placed="true"]::after { content: " ·"; }
+    .palette button:disabled { opacity: .78; }
+    .status { border-radius: 10px; background: var(--selected); color: #274f3e; padding: 10px 12px; margin: 12px 0; line-height: 1.55; font-size: .87rem; min-height: 38px; }
+    .status[data-kind="error"] { background: #fff0e9; color: var(--error); }
+    .primary.wide { width: 100%; }
+    .field { display: grid; gap: 4px; font-size: .82rem; font-weight: 700; min-width: 0; }
+    .field select { min-width: 0; width: 100%; }
+    .orientation-help { border-top: 1px solid var(--border); margin-top: 15px; padding-top: 12px; }
+    .orientation-help summary { width: fit-content; min-height: 36px; padding-top: 5px; font-weight: 700; font-size: .9rem; cursor: pointer; }
+    .orientation-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 9px 0; }
+    .orientation-card { margin: 0; min-width: 0; background: #f6f8f2; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .orientation-card figcaption { padding: 7px 3px 0; text-align: center; font-weight: 750; font-size: .8rem; }
+    .orientation-plot { position: relative; height: clamp(160px, 22vw, 212px); }
+    .orientation-plot canvas { position: absolute; inset: 0; }
+    .orientation-slot {
+      position: absolute; transform: translate(-50%, -50%); display: inline-flex; gap: 2px; align-items: center;
+      justify-content: center; white-space: nowrap; min-height: 24px; max-width: 70px; padding: 2px 3px;
+      border: 1px solid #587269; border-radius: 5px; background: #fffef8; color: #253e32;
+      font-size: .69rem; line-height: 1.12; font-weight: 750; z-index: 1;
+    }
+    .orientation-slot.rear { border-style: dashed; color: #475c54; background: #f4f8f1; }
+    .orientation-slot.filled { border-style: solid; background: var(--face); }
+    .orientation-slot.picked { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .orientation-slot b { min-width: .7em; font-size: .78rem; }
+    .orientation-slot:disabled { opacity: 1; }
+    button.orientation-slot { min-width: 30px; min-height: 28px; }
+    .orientation-caption { min-height: 25px; padding: 0 4px 5px; color: var(--muted); font-size: .72rem; text-align: center; }
+    .prediction-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 13px; }
+    .prediction-tools button { flex: 1 0 auto; font-size: .8rem; padding-inline: 6px; }
+    .pair-list { display: grid; gap: 8px; margin: 9px 0; }
+    .pair { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 8px; }
+    .pair-title { display: grid; place-items: center; min-height: 44px; padding: 0 10px; border-radius: 9px; color: var(--accent); background: var(--selected); font-size: .86rem; }
+    .adjacent-task { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
+    .adjacent-choices { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .verify { margin-top: 12px; }
+    .fold-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+    .preview { min-width: 0; margin: 0; border: 1px solid var(--border); border-radius: 11px; overflow: hidden; background: radial-gradient(ellipse at 50% 20%, #f4eee0, #dfe8dc); }
+    .preview.schematic { background: #f3f7ef; }
+    .preview figcaption { padding: 7px 9px; font-size: .8rem; font-weight: 750; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .preview canvas { height: clamp(213px, 39vh, 440px); touch-action: pan-y pinch-zoom; }
+    .camera { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-bottom: 10px; }
+    .camera button { padding: 4px 3px; white-space: nowrap; }
+    .verify-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 8px 0; }
+    .answers { margin-top: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 9px; }
+    .answers p { margin-top: 6px; font-size: .86rem; line-height: 1.6; }
+    .answers ul { margin: 6px 0 0; padding-left: 19px; font-size: .83rem; line-height: 1.7; }
+    .answer-part { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .answer-part h4 { margin: 0; font-size: .88rem; }
+    .answers .correct, .answers [data-kind="correct"] { color: #145f3b; }
+    .answers .changed, .answers [data-kind="changed"] { color: #8a4826; }
+    .fold-result-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; }
+    .fold-result-bar .status { flex: 1 1 160px; margin: 0; }
+    .first-answer { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+    .first-answer summary { cursor: pointer; font-weight: 700; font-size: .85rem; }
+    .review-panel { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+    .review-reference {
+      position: sticky; top: 8px; z-index: 5; display: grid; align-items: center;
+      grid-template-columns: minmax(0, 1fr) 45%; gap: 6px; min-height: 92px; margin: 8px 0 12px;
+      padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; background: #f1f5ec;
+    }
+    .review-reference canvas { height: 94px; }
+    .review-reference .camera { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 5px 0 0; }
+    .review-reference .camera button { min-height: 40px; }
+    .palette button.needs-review { box-shadow: inset 0 0 0 2px #a6382c; }
+    .pair-title.needs-review { background: #fff0e9; color: var(--error); }
+    .cat-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(265px, .7fr); gap: 14px; align-items: start; }
+    .cat-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .cat-heading h2 { font-size: clamp(1.3rem, 4vw, 1.8rem); }
+    .cat-view { position: sticky; top: 8px; z-index: 3; padding: 10px; }
+    .cat-stage {
+      border: 1px solid #dddccf; border-radius: 12px; height: clamp(270px, 57vh, 570px);
+      overflow: hidden; background: radial-gradient(ellipse at 42% 31%, #fff9e8, #e9ebdc 77%);
+    }
+    .cat-view .camera { margin: 8px 0 0; }
+    .cat-controls { padding: 14px; }
+    .cat-controls fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+    .cat-controls fieldset + fieldset { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .cat-controls legend { padding: 0; font-size: .94rem; font-weight: 750; }
+    .cat-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 7px; }
+    .cat-options button { padding: 6px 3px; min-width: 0; }
+    .cat-swatch { display: block; width: 30px; height: 20px; margin: 2px auto 5px; border-radius: 5px; border: 1px solid #8b6a58; }
+    .cat-swatch.orange { background: repeating-linear-gradient(105deg, #f9b871 0 8px, #dd8653 8px 11px); }
+    .cat-swatch.tabby { background: repeating-linear-gradient(108deg, #b99070 0 8px, #604d40 8px 12px); }
+    .cat-swatch.calico { background: linear-gradient(105deg, #f9e5c9 30%, #e19255 31% 58%, #605252 59%); }
+    .cat-swatch.tuxedo { background: linear-gradient(115deg, #3f424c 45%, #f8f3e8 46% 72%, #3f424c 73%); }
+    .cat-swatch.siamese { background: radial-gradient(ellipse at 55% 80%, #765043 0 38%, #d8af88 62%, #f2dbc1 80%); }
+    .cat-controls .hint { margin-top: 12px; }
+    #cat-new-round { margin-top: 12px; }
+    .cat-choice-state { display: inline-block; padding-left: 4px; font-size: .76rem; color: var(--muted); font-weight: 550; }
+    .cat-options button:disabled[aria-pressed="true"] { opacity: 1; }
+    .screen-toggle { display: none; }
+    @media (min-width: 801px) {
+      .workspace[data-stage="guess"] .board-panel {
+        position: sticky; top: 12px; display: flex; flex-direction: column; max-height: calc(100dvh - 60px);
+      }
+      .workspace[data-stage="guess"] .board-scroll { min-height: 0; }
+      .workspace[data-stage="fold"] { grid-template-columns: minmax(230px, .65fr) minmax(0, 1.55fr); }
+      .workspace[data-stage="fold"] .grid { --cell: clamp(34px, 4.5vw, 53px); }
+    }
+    @media (max-width: 800px) {
+      .cat-layout { --cat-preview-height: clamp(155px, 30svh, 250px); grid-template-columns: minmax(0, 1fr); }
+      .cat-stage { height: var(--cat-preview-height); }
+      .cat-controls button { scroll-margin-top: calc(var(--cat-preview-height) + 86px); }
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .step-dock { position: sticky; top: 0; z-index: 6; background: var(--paper); padding-block: 5px; }
+      #guess-panel, #fold-panel, #answers, .workspace { scroll-margin-top: calc(var(--dock-height, 62px) + 6px); }
+      .review-reference { top: calc(var(--dock-height, 62px) + 4px); }
+      #review-panel button, #review-panel select { scroll-margin-top: calc(var(--dock-height, 62px) + 112px); }
+      .compact-reference {
+        display: flex; justify-content: space-between; align-items: center; gap: 8px;
+        padding: 6px 10px; margin-top: 6px; border: 1px solid var(--border); border-radius: 9px; background: #eef2ea;
+      }
+      .compact-caption { display: grid; gap: 4px; font-size: .8rem; }
+      .compact-caption span { color: var(--muted); font-size: .72rem; }
+      .workspace[data-stage="guess"] .board-panel { display: none; }
+      .board-panel, .side-panel { padding: 12px; }
+      .screen-toggle { display: flex; gap: 7px; margin-bottom: 9px; }
+      .workspace[data-stage="fold"][data-screen="preview"] .board-panel { display: none; }
+      .workspace[data-stage="fold"][data-screen="paper"] .side-panel { display: none; }
+      .preview canvas { height: clamp(190px, 34vh, 320px); }
+      .board-scroll { padding: 10px; }
+    }
+    @media (max-width: 520px) {
+      .fold-views { grid-template-columns: minmax(0, 1fr); }
+      .preview canvas { height: clamp(145px, 27vh, 235px); }
+    }
+    @media (max-width: 420px) {
+      .steps { gap: 5px; }
+      .steps button { padding-inline: 6px; font-size: .8rem; }
+      .steps .new-round { font-size: .81rem; }
+    }
+    @media (max-width: 370px) {
+      .shell { padding-inline: 10px; }
+      .board-panel, .side-panel { padding-inline: 9px; }
+      .board-scroll { padding-inline: 6px; }
+      .orientation-plot { height: 154px; }
+      .orientation-slot { font-size: .65rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <div><h1>正方体拼折实验室</h1><p>用胶布连起六张纸片，先猜，再动手折。</p></div>
+    </header>
+    <div id="step-dock" class="step-dock">
+      <nav class="steps" aria-label="操作步骤">
+        <button id="step-build" type="button" aria-current="step"><span>1</span>拼摆贴胶布</button>
+        <button id="step-guess" type="button" disabled><span>2</span>预测</button>
+        <button id="step-fold" type="button" disabled><span>3</span>折叠验证</button>
+        <button id="new-round" class="new-round" type="button">再来一局</button>
+      </nav>
+      <aside id="compact-reference" class="compact-reference" aria-label="当前平面拼摆图" hidden>
+        <div class="compact-caption"><strong>平面摆放图</strong><span id="compact-caption"></span></div>
+        <div id="compact-grid" class="compact-grid" role="img"></div>
+      </aside>
+    </div>
+    <div id="screen-toggle" class="screen-toggle" role="group" aria-label="切换折叠视图" hidden>
+      <button id="show-paper" type="button" aria-pressed="false">看平面图</button>
+      <button id="show-preview" type="button" aria-pressed="true">看立体图</button>
+    </div>
+    <div id="workspace" class="workspace" data-stage="build" data-screen="preview">
+      <section class="panel board-panel" aria-label="平面拼摆图">
+        <div class="board-heading">
+          <h2>平面拼摆图</h2>
+          <div id="board-tools" class="tool-row" role="group" aria-label="拼摆操作">
+            <button id="place-mode" type="button" aria-pressed="true">摆纸片</button>
+            <button id="tape-mode" type="button" aria-pressed="false">贴胶布</button>
+          </div>
+        </div>
+        <p id="board-hint" class="hint">点空格放下第一张纸片 A。</p>
+        <div class="board-meta"><strong>纸片 A–F</strong><span id="board-count"></span></div>
+        <div class="board-scroll"><div id="grid" class="grid" aria-label="纸片拼摆方格"></div></div>
+        <div id="build-extras">
+          <div id="palette" class="palette" role="group" aria-label="选纸片"></div>
+          <div class="tool-row">
+            <button id="remove-paper" type="button">取回选中纸片</button>
+          </div>
+        </div>
+        <p id="board-status" class="status" role="status" hidden></p>
+        <section id="layout-history" class="layout-history" aria-labelledby="layout-history-title">
+          <h3 id="layout-history-title">近 24 小时折成功的摆法</h3>
+          <p id="layout-history-empty" class="hint">成功折成正方体后，这里会出现对应的摆放简图。</p>
+          <ul id="layout-history-list" class="layout-history-list" aria-labelledby="layout-history-title" tabindex="0" hidden></ul>
+        </section>
+      </section>
+      <aside class="panel side-panel" aria-label="预测与验证">
+        <section id="build-panel">
+          <h2>用胶布连成一张纸</h2>
+          <p class="hint">把六张纸片摆到格子上，再切到「贴胶布」。点两张纸共用的整条边，可以贴上或取下胶布。</p>
+          <p id="ready-status" class="status" role="status"></p>
+          <button id="begin-guess" class="primary wide" type="button" disabled>拼好了，开始预测</button>
+          <details class="orientation-help">
+            <summary>方位参照</summary>
+            <p class="hint">转一转正方体，同一张纸片可以出现在不同方位。</p>
+            <div id="reference-cubes" class="orientation-pair"></div>
+          </details>
+        </section>
+        <section id="guess-panel" hidden>
+          <h2>摆出你想象的正方体</h2>
+          <div id="guess-fields-home"><div id="prediction-form">
+          <p class="hint">先选纸片，再点立体图上的空位。六个位置都可以选，检查时看的是纸片之间的相邻和相对关系。</p>
+          <div id="guess-palette" class="palette" role="group" aria-label="选择要摆到立体图上的纸片"></div>
+          <div id="guess-cubes" class="orientation-pair"></div>
+          <p id="placement-status" class="status" role="status"></p>
+          <div class="prediction-tools">
+            <button id="remove-guess" type="button">取回选中的纸片</button>
+            <button id="unsure-guess" type="button">未摆的暂不确定</button>
+          </div>
+          <h3>找全三对相对面</h3>
+          <p class="hint">把六张纸片分成三对，每张只用一次。</p>
+          <div id="pair-guesses" class="pair-list"></div>
+          <section class="adjacent-task" aria-labelledby="adjacent-title">
+            <h3 id="adjacent-title">找出四个相邻面</h3>
+            <p id="adjacent-instruction" class="hint">先选难度，再找出与指定面相邻的四张纸片。</p>
+            <div id="adjacent-levels" class="tool-row" role="group" aria-label="相邻面题的难度">
+              <button type="button" data-adjacent-level="easy" aria-pressed="false">简单</button>
+              <button type="button" data-adjacent-level="hard" aria-pressed="false">困难</button>
+            </div>
+            <p id="adjacent-prompt" class="status" role="status" hidden></p>
+            <div id="adjacent-choices" class="palette adjacent-choices" role="group" aria-label="选择相邻的四张纸片" hidden></div>
+          </section>
+          </div></div>
+          <p id="guess-status" class="status" role="status"></p>
+          <button id="begin-fold" class="primary wide" type="button" disabled>提交预测，开始折叠</button>
+        </section>
+        <section id="fold-panel" hidden>
+          <h2>沿胶布折起来</h2>
+          <div class="verify-controls">
+            <button id="play" class="primary" type="button">慢放验证</button>
+            <button id="flat" type="button">回到平面</button>
+          </div>
+          <div class="fold-result-bar">
+            <p id="fold-status" class="status" role="status" aria-live="polite"></p>
+            <button id="see-fold-results" type="button" hidden>查看预测结果</button>
+            <button id="back-to-layout" type="button" hidden>回到拼摆调整</button>
+            <button id="open-cat" class="primary" type="button" hidden>给正方体小猫换装</button>
+          </div>
+          <div class="fold-views">
+            <figure class="preview">
+              <figcaption>实物图</figcaption>
+              <canvas id="preview" aria-label="折叠实物图。可点图上的胶布选折痕。"></canvas>
+            </figure>
+            <figure class="preview schematic">
+              <figcaption>透视图</figcaption>
+              <canvas id="fold-diagram" aria-label="同步折叠透视图。虚线表示被挡住的边。"></canvas>
+            </figure>
+          </div>
+          <p class="hint">点图上的胶布选折痕。透视图用虚线表示被挡住的边。</p>
+          <div class="camera" role="group" aria-label="调整观察角度">
+            <button type="button" data-camera="left">左转</button>
+            <button type="button" data-camera="right">右转</button>
+            <button type="button" data-camera="up">上转</button>
+            <button type="button" data-camera="down">下转</button>
+            <button type="button" data-camera="reset" aria-label="复原视角">复原</button>
+          </div>
+          <label class="field" for="hinge">选择一条胶布
+            <select id="hinge"></select>
+          </label>
+          <div class="verify-controls">
+            <button id="fold-up" type="button">折起 90°</button>
+            <button id="fold-down" type="button">放平这条边</button>
+          </div>
+          <div id="answers" class="answers" tabindex="-1" aria-labelledby="answer-heading" hidden>
+            <h3 id="answer-heading">对照我的预测</h3>
+            <p id="answer-summary"></p>
+            <section class="answer-part" aria-labelledby="arrangement-heading">
+              <h4 id="arrangement-heading">立体图摆放</h4>
+              <p id="arrangement-result"></p>
+              <ul id="arrangement-notes" hidden></ul>
+            </section>
+            <section class="answer-part" aria-labelledby="opposites-heading">
+              <h4 id="opposites-heading">填出的三对相对面</h4>
+              <ul id="opposite-notes"></ul>
+            </section>
+            <section class="answer-part" aria-labelledby="neighbors-heading">
+              <h4 id="neighbors-heading">选出的四个相邻面</h4>
+              <p id="neighbors-result"></p>
+            </section>
+            <details class="first-answer">
+              <summary>查看第一次提交的答案</summary>
+              <ul id="first-answer-list"></ul>
+            </details>
+            <section id="review-panel" class="review-panel" aria-labelledby="review-title" hidden>
+              <h3 id="review-title">看着正方体，修改预测</h3>
+              <div class="review-reference">
+                <div>
+                  <p>折好的正方体</p>
+                  <div class="camera" role="group" aria-label="调整修改时的观察角度">
+                    <button type="button" data-camera="left">左转</button>
+                    <button type="button" data-camera="right">右转</button>
+                    <button type="button" data-camera="reset">复原</button>
+                  </div>
+                </div>
+                <canvas id="review-diagram" aria-label="折好的正方体透视图"></canvas>
+              </div>
+              <div id="review-fields"></div>
+              <p id="review-status" class="status" role="status"></p>
+              <button id="recheck" class="primary wide" type="button">再检查</button>
+            </section>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <section id="cat-reward" aria-labelledby="cat-title" hidden>
+      <div class="cat-heading">
+        <h2 id="cat-title" tabindex="-1">给正方体小猫换装</h2>
+        <button id="close-cat" type="button">返回验证</button>
+      </div>
+      <div class="cat-layout">
+        <div class="cat-view panel">
+          <div class="cat-stage"><canvas id="cat-canvas" aria-label="可转动的正方体小猫"></canvas></div>
+          <div class="camera" role="group" aria-label="转动正方体小猫">
+            <button type="button" data-cat-camera="left">左转</button>
+            <button type="button" data-cat-camera="right">右转</button>
+            <button type="button" data-cat-camera="up">上转</button>
+            <button type="button" data-cat-camera="down">下转</button>
+            <button type="button" data-cat-camera="reset" aria-label="复原小猫视角">复原</button>
+          </div>
+        </div>
+        <div class="cat-controls panel">
+          <fieldset>
+            <legend>花色 <span class="cat-choice-state" data-cat-state="coat"></span></legend>
+            <div class="cat-options">
+              <button type="button" data-cat-option="coat" data-value="orange" aria-pressed="true"><span class="cat-swatch orange" aria-hidden="true"></span>橘猫</button>
+              <button type="button" data-cat-option="coat" data-value="tabby" aria-pressed="false"><span class="cat-swatch tabby" aria-hidden="true"></span>虎斑</button>
+              <button type="button" data-cat-option="coat" data-value="calico" aria-pressed="false"><span class="cat-swatch calico" aria-hidden="true"></span>三花</button>
+              <button type="button" data-cat-option="coat" data-value="tuxedo" aria-pressed="false"><span class="cat-swatch tuxedo" aria-hidden="true"></span>奶牛猫</button>
+              <button type="button" data-cat-option="coat" data-value="siamese" aria-pressed="false"><span class="cat-swatch siamese" aria-hidden="true"></span>暹罗猫</button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>耳朵 <span class="cat-choice-state" data-cat-state="ears"></span></legend>
+            <div class="cat-options">
+              <button type="button" data-cat-option="ears" data-value="pointed" aria-pressed="true">尖耳</button>
+              <button type="button" data-cat-option="ears" data-value="round" aria-pressed="false">圆耳</button>
+              <button type="button" data-cat-option="ears" data-value="folded" aria-pressed="false">折耳</button>
+              <button type="button" data-cat-option="ears" data-value="tall" aria-pressed="false">高立耳</button>
+              <button type="button" data-cat-option="ears" data-value="splayed" aria-pressed="false">外八耳</button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>尾巴 <span class="cat-choice-state" data-cat-state="tail"></span></legend>
+            <div class="cat-options">
+              <button type="button" data-cat-option="tail" data-value="short" aria-pressed="false">短尾</button>
+              <button type="button" data-cat-option="tail" data-value="curled" aria-pressed="true">弯尾</button>
+              <button type="button" data-cat-option="tail" data-value="raised" aria-pressed="false">翘尾</button>
+              <button type="button" data-cat-option="tail" data-value="drooped" aria-pressed="false">长垂尾</button>
+              <button type="button" data-cat-option="tail" data-value="spiral" aria-pressed="false">卷卷尾</button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>配饰 <span class="cat-choice-state" data-cat-state="accessory"></span></legend>
+            <div class="cat-options">
+              <button type="button" data-cat-option="accessory" data-value="none" aria-pressed="true">不戴配饰</button>
+              <button type="button" data-cat-option="accessory" data-value="bow" aria-pressed="false">领结</button>
+              <button type="button" data-cat-option="accessory" data-value="bell" aria-pressed="false">铃铛</button>
+              <button type="button" data-cat-option="accessory" data-value="scarf" aria-pressed="false">围巾</button>
+            </div>
+          </fieldset>
+          <p id="cat-reward-status" class="status" role="status" aria-live="polite"></p>
+          <p class="hint">转一转，看看两侧的小爪子，以及眼睛和尾巴在哪两面。</p>
+          <button id="cat-new-round" class="primary wide" type="button">再来一局</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+    'use strict';
+    const faceNames = 'ABCDEF'.split('');
+    const faceColors = ['#9cd299', '#66ccea', '#fec177', '#bfa9fd', '#f09bca', '#ffe180'];
+    const quarter = Math.PI / 2;
+    const epsilon = 1e-6;
+    const add = (a, b) => a.map((n, i) => n + b[i]);
+    const sub = (a, b) => a.map((n, i) => n - b[i]);
+    const scale = (a, k) => a.map((n) => n * k);
+    const dot = (a, b) => a.reduce((sum, n, i) => sum + n * b[i], 0);
+    const cross = ([a, b, c], [x, y, z]) => [b * z - c * y, c * x - a * z, a * y - b * x];
+    const length = (v) => Math.hypot(...v);
+    const unit = (v) => scale(v, 1 / length(v));
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const mean = (points) => scale(points.reduce(add, [0, 0, 0]), 1 / points.length);
+    const smooth = (t) => t * t * (3 - 2 * t);
+    const normal = (p) => unit(cross(sub(p[1], p[0]), sub(p[3], p[0])));
+    const label = (i) => faceNames[i] + ' 面';
+
+    const directions = [
+      { value: 'bottom', text: '底面', center: [0, 0, 0] },
+      { value: 'top', text: '顶面', center: [0, 1, 0] },
+      { value: 'front', text: '前面', center: [0, .5, .5] },
+      { value: 'back', text: '后面', center: [0, .5, -.5] },
+      { value: 'left', text: '左面', center: [-.5, .5, 0] },
+      { value: 'right', text: '右面', center: [.5, .5, 0] },
+    ];
+
+    function rotate(point, origin, axis, angle) {
+      const v = sub(point, origin);
+      const c = Math.cos(angle);
+      return add(origin, add(add(scale(v, c), scale(cross(axis, v), Math.sin(angle))),
+        scale(axis, dot(axis, v) * (1 - c))));
+    }
+
+    function neighbors(positions) {
+      const edges = [];
+      positions.forEach((a, i) => {
+        if (!a) return;
+        for (let j = i + 1; j < positions.length; j++) {
+          const b = positions[j];
+          if (!b || Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== 1) continue;
+          edges.push({ i, j, key: faceNames[i] + faceNames[j], title: faceNames[i] + '–' + faceNames[j],
+            x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, axis: a.x === b.x ? 'y' : 'x' });
+        }
+      });
+      return edges;
+    }
+
+    function normalizeLayout(points) {
+      const minX = Math.min(...points.map(([x]) => x));
+      const minY = Math.min(...points.map(([, y]) => y));
+      return points.map(([x, y]) => [x - minX, y - minY]);
+    }
+
+    function layoutKey(placed) {
+      const versions = [];
+      for (const swap of [false, true]) {
+        for (const flipX of [-1, 1]) {
+          for (const flipY of [-1, 1]) {
+            const points = placed.map(({ x, y }) => swap ? [y * flipX, x * flipY] : [x * flipX, y * flipY]);
+            versions.push(normalizeLayout(points).map(([x, y]) => x + ',' + y).sort().join(';'));
+          }
+        }
+      }
+      return versions.sort()[0];
+    }
+
+    function connectedFrom(edges, start, excluded) {
+      const found = new Set([start]);
+      const order = [start];
+      const hinges = [];
+      for (const parent of order) {
+        for (const edge of edges) {
+          if (edge.key === excluded || (edge.i !== parent && edge.j !== parent)) continue;
+          const child = edge.i === parent ? edge.j : edge.i;
+          if (found.has(child)) continue;
+          found.add(child);
+          order.push(child);
+          hinges.push({ ...edge, parent, child });
+        }
+      }
+      return { found, hinges };
+    }
+
+    function makeModel(positions, edges) {
+      const degree = positions.map(() => 0);
+      for (const { i, j } of edges) {
+        degree[i]++;
+        degree[j]++;
+      }
+      // Support the fold on a well-connected tile, chosen from its geometry rather than its letter.
+      const [base] = positions.map((_, i) => i).sort((a, b) =>
+        degree[b] - degree[a] || positions[a].y - positions[b].y || positions[a].x - positions[b].x);
+      const { found, hinges } = connectedFrom(edges, base);
+      const bridges = new Set(edges.filter((edge) => connectedFrom(edges, base, edge.key).found.size < found.size).map((edge) => edge.key));
+      const origin = positions[base];
+      const centers = positions.map(({ x, y }) => [x - origin.x, 0, origin.y - y]);
+      const squares = centers.map((center) => [
+        add(center, [-.5, 0, -.5]), add(center, [.5, 0, -.5]),
+        add(center, [.5, 0, .5]), add(center, [-.5, 0, .5]),
+      ]);
+      for (const hinge of hinges) {
+        const a = centers[hinge.parent];
+        const b = centers[hinge.child];
+        hinge.origin = scale(add(a, b), .5);
+        hinge.axisWorld = cross([0, -1, 0], sub(b, a));
+      }
+      return { edges, hinges, bridges, centers, squares };
+    }
+
+    function foldPose(model, angleByEdge) {
+      const transform = Array(model.squares.length).fill((p) => p);
+      for (const hinge of model.hinges) {
+        const parent = transform[hinge.parent];
+        const angle = angleByEdge[hinge.key] || 0;
+        if (Math.abs(angle) < epsilon) {
+          transform[hinge.child] = parent;
+        } else {
+          const origin = parent(hinge.origin);
+          const axis = unit(sub(parent(add(hinge.origin, hinge.axisWorld)), origin));
+          transform[hinge.child] = (p) => rotate(parent(p), origin, axis, angle);
+        }
+      }
+      return {
+        faces: model.squares.map((square, i) => square.map(transform[i])),
+        marks: model.edges.map((edge) => {
+          const center = scale(add(model.centers[edge.i], model.centers[edge.j]), .5);
+          const across = edge.axis === 'x' ? [0, 0, .40] : [.40, 0, 0];
+          return { key: edge.key, i: edge.i, j: edge.j,
+            a: transform[edge.i](sub(center, across)), b: transform[edge.i](add(center, across)) };
+        }),
+      };
+    }
+
+    function matchesCube(model) {
+      if (model.bridges.size !== model.edges.length) {
+        return { ok: false, cycle: model.edges.filter((edge) => !model.bridges.has(edge.key)) };
+      }
+      const closed = Object.fromEntries(model.hinges.map((hinge) => [hinge.key, quarter]));
+      const pose = foldPose(model, closed);
+      const sides = pose.faces.map((face) => directions.find((side) => length(sub(mean(face), side.center)) < epsilon));
+      const conflicts = [];
+      for (const side of directions) {
+        const occupying = sides.flatMap((at, i) => at === side ? [i] : []);
+        if (occupying.length > 1) conflicts.push({ side, occupying });
+      }
+      return { ok: sides.every(Boolean) && conflicts.length === 0, conflicts, sides, pose };
+    }
+
+    function intervalsOverlap(a, b) {
+      return Math.min(Math.max(...a), Math.max(...b)) - Math.max(Math.min(...a), Math.min(...b)) > epsilon;
+    }
+
+    function cutInterval(points, distances, axis) {
+      const result = [];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        if (Math.abs(distances[i]) < epsilon) result.push(dot(axis, points[i]));
+        if (distances[i] * distances[j] < -epsilon * epsilon) {
+          const t = distances[i] / (distances[i] - distances[j]);
+          result.push(dot(axis, add(points[i], scale(sub(points[j], points[i]), t))));
+        }
+      }
+      return result;
+    }
+
+    // Shared hinges and boundary contact are permitted. Overlapping interiors are not.
+    function intersects(a, b) {
+      const an = normal(a);
+      const bn = normal(b);
+      const axis = cross(an, bn);
+      const ad = a.map((p) => dot(bn, sub(p, b[0])));
+      if (length(axis) < epsilon) {
+        if (Math.abs(ad[0]) > epsilon) return false;
+        return [sub(a[1], a[0]), sub(a[3], a[0]), sub(b[1], b[0]), sub(b[3], b[0])]
+          .every((direction) => intervalsOverlap(a.map((p) => dot(direction, p)), b.map((p) => dot(direction, p))));
+      }
+      const bd = b.map((p) => dot(an, sub(p, a[0])));
+      const spans = (d) => Math.min(...d) < -epsilon && Math.max(...d) > epsilon;
+      return spans(ad) && spans(bd) && intervalsOverlap(cutInterval(a, ad, axis), cutInterval(b, bd, axis));
+    }
+
+    function firstCollision(faces) {
+      for (let i = 0; i < faces.length; i++) {
+        for (let j = i + 1; j < faces.length; j++) {
+          if (intersects(faces[i], faces[j])) return [i, j];
+        }
+      }
+      return null;
+    }
+
+    function sweep(model, start, key, goal) {
+      const from = start[key] || 0;
+      const steps = Math.max(1, Math.ceil(Math.abs(from - goal) / (quarter / 20)));
+      const angles = { ...start };
+      let safe = from;
+      for (let i = 1; i <= steps; i++) {
+        angles[key] = from + (goal - from) * i / steps;
+        const collision = firstCollision(foldPose(model, angles).faces);
+        if (collision) return { angle: safe, collision };
+        safe = angles[key];
+      }
+      return { angle: goal, collision: null };
+    }
+
+    function planFold(model) {
+      const order = [...model.hinges].reverse().filter((hinge) => model.bridges.has(hinge.key));
+      let best = [];
+      const visited = new Set();
+
+      function visit(angles, moves) {
+        if (moves.length > best.length) best = moves;
+        if (moves.length === order.length) return true;
+        const pattern = order.map((hinge) => angles[hinge.key] ? '1' : '0').join('');
+        if (visited.has(pattern)) return false;
+        visited.add(pattern);
+        for (const hinge of order) {
+          if (angles[hinge.key] || sweep(model, angles, hinge.key, quarter).collision) continue;
+          if (visit({ ...angles, [hinge.key]: quarter }, [...moves, hinge.key])) return true;
+        }
+        return false;
+      }
+
+      visit({}, []);
+      return best;
+    }
+  </script>
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    const button = (id, action) => $('#' + id).addEventListener('click', action);
+    const unsupported = 'unsure';
+    const adjacent = '相邻';
+    const opposite = '相对';
+    const emptyOppositePairs = () => Array.from({ length: 3 }, () => ({ a: '', b: '' }));
+    const stepDock = $('#step-dock');
+    const workspace = $('#workspace');
+    const grid = $('#grid');
+    const preview = $('#preview');
+    const foldDiagram = $('#fold-diagram');
+    const reviewDiagram = $('#review-diagram');
+    const predictionForm = $('#prediction-form');
+    const oneDay = 24 * 60 * 60 * 1000;
+    const historyStorageKey = 'cube-fold-successful-layouts-v1';
+    const layoutTimeFormat = new Intl.DateTimeFormat('zh-CN', {
+      month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    });
+    const layoutHistory = new Map();
+    let historyTimer;
+    let historyStorageAvailable = true;
+    let foldRecorded = false;
+    const view = { yaw: .58, pitch: .67 };
+    let positions = faceNames.map(() => null);
+    let nextFace = 0;
+    let tapes = new Set();
+    let stage = 'build';
+    let mode = 'place';
+    let picked = 0;
+    let predictions = Array(6).fill('');
+    let guessPicked = 0;
+    let oppositeGuesses = emptyOppositePairs();
+    let adjacentLevel = '';
+    let adjacentFace = null;
+    const neighborGuess = new Set();
+    let model = null;
+    let angles = {};
+    let activeHinge = '';
+    let flagged = new Set();
+    let flaggedTapes = new Set();
+    let outcome = null;
+    let firstPrediction = null;
+    let reviewGrade = null;
+    let animation = null;
+    let autoplay = null;
+    let dirty = true;
+    let predictionsConfirmed = false;
+    let tapeTargets = [];
+    let diagramTapeTargets = [];
+    let hoveredTape = '';
+
+    function note(selector, text, kind = '') {
+      const node = $(selector);
+      node.textContent = text;
+      node.dataset.kind = kind;
+      node.hidden = !text;
+    }
+
+    const tapedEdges = () => neighbors(positions).filter((edge) => tapes.has(edge.key));
+    const paperCount = () => positions.filter(Boolean).length;
+    const connectedCount = () => {
+      const first = positions.findIndex(Boolean);
+      return first < 0 ? 0 : connectedFrom(tapedEdges(), first).found.size;
+    };
+    const ready = () => paperCount() === 6 && connectedCount() === 6;
+
+    function syncDockHeight() {
+      workspace.style.setProperty('--dock-height', stepDock.offsetHeight + 'px');
+    }
+
+    function boardBounds(coordinates) {
+      if (!coordinates.length) return [-2, 2];
+      const low = Math.min(...coordinates);
+      const high = Math.max(...coordinates);
+      return [Math.max(-5, Math.min(-2, low - 1)), Math.min(5, Math.max(2, high + 1))];
+    }
+
+    function loadLayoutHistory() {
+      if (!historyStorageAvailable) return;
+      try {
+        const saved = JSON.parse(localStorage.getItem(historyStorageKey));
+        const cutoff = Date.now() - oneDay;
+        for (const entry of Array.isArray(saved) ? saved : []) {
+          if (typeof entry?.key !== 'string' || !Number.isFinite(entry.foldedAt) || entry.foldedAt <= cutoff) continue;
+          if (!Array.isArray(entry.cells) || entry.cells.length !== 6 ||
+              !entry.cells.every((cell) => Array.isArray(cell) && cell.length === 2 &&
+                cell.every((n) => Number.isInteger(n) && n >= 0 && n < 6))) continue;
+          if (entry.foldedAt > (layoutHistory.get(entry.key)?.foldedAt ?? -Infinity)) layoutHistory.set(entry.key, entry);
+        }
+      } catch {
+        historyStorageAvailable = false;
+      }
+    }
+
+    function recentLayouts() {
+      const cutoff = Date.now() - oneDay;
+      for (const [key, entry] of layoutHistory) {
+        if (entry.foldedAt <= cutoff) layoutHistory.delete(key);
+      }
+      return [...layoutHistory.values()].sort((a, b) => b.foldedAt - a.foldedAt);
+    }
+
+    function rememberFoldedLayout() {
+      if (foldRecorded) return;
+      foldRecorded = true;
+      loadLayoutHistory();
+      const key = layoutKey(positions);
+      const cells = normalizeLayout(positions.map(({ x, y }) => [x, y]));
+      layoutHistory.set(key, { key, cells, foldedAt: Date.now() });
+      const recent = recentLayouts();
+      if (!historyStorageAvailable) return;
+      try {
+        localStorage.setItem(historyStorageKey, JSON.stringify(recent));
+      } catch {
+        historyStorageAvailable = false;
+      }
+    }
+
+    function renderLayoutHistory() {
+      clearTimeout(historyTimer);
+      $('#layout-history').hidden = stage !== 'build';
+      if (stage !== 'build') return;
+      const recent = recentLayouts();
+      const list = $('#layout-history-list');
+      list.hidden = !recent.length;
+      $('#layout-history-empty').hidden = Boolean(recent.length);
+      list.replaceChildren(...recent.map(({ cells, foldedAt }) => {
+        const item = document.createElement('li');
+        item.className = 'layout-history-card';
+        const frame = document.createElement('div');
+        frame.className = 'layout-history-frame';
+        const shape = document.createElement('div');
+        shape.className = 'layout-history-shape';
+        shape.setAttribute('role', 'img');
+        shape.setAttribute('aria-label', '六张纸片的摆放简图');
+        shape.style.setProperty('--cols', Math.max(...cells.map(([x]) => x)) + 1);
+        for (const [x, y] of cells) {
+          const tile = document.createElement('span');
+          tile.className = 'layout-history-tile';
+          tile.style.gridColumn = x + 1;
+          tile.style.gridRow = y + 1;
+          shape.append(tile);
+        }
+        frame.append(shape);
+        const time = document.createElement('time');
+        time.dateTime = new Date(foldedAt).toISOString();
+        time.textContent = layoutTimeFormat.format(foldedAt);
+        item.append(frame, time);
+        return item;
+      }));
+      if (recent.length) {
+        historyTimer = setTimeout(renderLayoutHistory, Math.max(0, recent.at(-1).foldedAt + oneDay - Date.now()));
+      }
+    }
+
+    function renderCompactReference() {
+      $('#compact-reference').hidden = stage !== 'guess';
+      if (stage !== 'guess') return;
+      const compact = $('#compact-grid');
+      const placed = positions.filter(Boolean);
+      const left = Math.min(...placed.map((p) => p.x));
+      const right = Math.max(...placed.map((p) => p.x));
+      const top = Math.min(...placed.map((p) => p.y));
+      const bottom = Math.max(...placed.map((p) => p.y));
+      compact.style.setProperty('--cols', right - left + 1);
+      compact.style.setProperty('--cell', Math.min(26, Math.floor(98 / (bottom - top + 1))) + 'px');
+      const tiles = positions.flatMap((point, face) => {
+        if (!point) return [];
+        const tile = document.createElement('span');
+        tile.className = 'compact-tile';
+        tile.textContent = faceNames[face];
+        tile.style.setProperty('--face', faceColors[face]);
+        tile.style.gridColumn = point.x - left + 1;
+        tile.style.gridRow = point.y - top + 1;
+        tile.classList.toggle('anchor', face === adjacentFace);
+        tile.classList.toggle('picked', face === guessPicked);
+        return [tile];
+      });
+      const connections = tapedEdges();
+      const strips = connections.map((edge) => {
+        const strip = document.createElement('span');
+        strip.className = 'compact-tape';
+        strip.dataset.axis = edge.axis;
+        strip.style.left = 'calc(var(--cell) * ' + (edge.x - left + .5) + ')';
+        strip.style.top = 'calc(var(--cell) * ' + (edge.y - top + .5) + ')';
+        return strip;
+      });
+      compact.replaceChildren(...tiles, ...strips);
+      compact.setAttribute('aria-label', '当前平面图。胶布连接 ' + connections.map(({ title }) => title).join('、'));
+      $('#compact-caption').textContent = adjacentFace === null ? '' : '相邻题指定 ' + label(adjacentFace);
+    }
+
+    function renderBoard() {
+      const focusId = document.activeElement?.dataset.boardKey;
+      const placed = positions.filter(Boolean);
+      const [minX, maxX] = boardBounds(placed.map((p) => p.x));
+      const [minY, maxY] = boardBounds(placed.map((p) => p.y));
+      grid.style.setProperty('--cols', maxX - minX + 1);
+      const editable = stage === 'build';
+      const cells = [];
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const face = positions.findIndex((p) => p?.x === x && p?.y === y);
+          const selectingGuess = stage === 'guess' && face >= 0;
+          const live = selectingGuess || (editable && mode === 'place' && (face >= 0 || picked !== null));
+          const cell = document.createElement(live ? 'button' : 'div');
+          cell.className = 'cell';
+          cell.dataset.boardKey = 'cell-' + x + ',' + y;
+          if (live) {
+            cell.type = 'button';
+            cell.setAttribute('aria-label', face < 0 ? '空格，横 ' + x + '，纵 ' + y : '选中' + label(face));
+            cell.addEventListener('click', () => selectingGuess ? pickPrediction(face) : placeOrSelect(face, x, y));
+          }
+          if (face >= 0) {
+            cell.classList.add('occupied');
+            cell.dataset.face = faceNames[face];
+            cell.style.setProperty('--face', faceColors[face]);
+            cell.textContent = faceNames[face];
+            cell.title = label(face);
+            if ((editable && mode === 'place' && picked === face) || (selectingGuess && guessPicked === face)) {
+              cell.classList.add('picked');
+            }
+            if (stage === 'guess' && face === adjacentFace) {
+              cell.classList.add('adjacent-anchor');
+              cell.title = '相邻面题指定的' + label(face);
+            }
+            if (stage !== 'guess' && flagged.has(face)) cell.classList.add('conflict');
+          }
+          cells.push(cell);
+        }
+      }
+      for (const edge of neighbors(positions)) {
+        const taped = tapes.has(edge.key);
+        const editTape = editable && mode === 'tape';
+        const findHinge = stage === 'fold' && taped;
+        if (!taped && !editTape) continue;
+        const editableSeam = editTape || findHinge;
+        const seam = document.createElement(editableSeam ? 'button' : 'span');
+        seam.className = 'seam' + (taped ? ' taped' : '') + (editableSeam ? '' : ' marker');
+        if (stage !== 'guess' && flaggedTapes.has(edge.key)) seam.classList.add('problem');
+        seam.dataset.axis = edge.axis;
+        seam.dataset.boardKey = 'seam-' + edge.key;
+        seam.style.left = 'calc(var(--cell) * ' + (edge.x - minX + .5) + ')';
+        seam.style.top = 'calc(var(--cell) * ' + (edge.y - minY + .5) + ')';
+        if (editableSeam) {
+          seam.type = 'button';
+          const action = editTape ? (taped ? '取下' : '贴上') : '选择';
+          seam.title = action + ' ' + edge.title + ' 的胶布';
+          seam.setAttribute('aria-label', seam.title);
+          seam.setAttribute('aria-pressed', editTape ? taped : activeHinge === edge.key);
+          seam.disabled = findHinge && Boolean(animation || autoplay);
+          seam.addEventListener('click', () => {
+            if (editTape) changeTape(edge);
+            else {
+              chooseHinge(edge.key);
+              showScreen('preview');
+            }
+          });
+        }
+        if (!taped) seam.textContent = '+';
+        if (findHinge && edge.key === activeHinge) seam.classList.add('active');
+        cells.push(seam);
+      }
+      grid.replaceChildren(...cells);
+      if (focusId) {
+        const nextFocus = cells.find((cell) => cell.dataset.boardKey === focusId && cell.tagName === 'BUTTON');
+        nextFocus?.focus({ preventScroll: true });
+      }
+      $('#board-count').textContent = '已摆 ' + paperCount() + ' / 6 张 · 已贴 ' + tapes.size + ' 条胶布';
+      $('#board-hint').textContent = {
+        build: mode === 'place' ? (nextFace === 0 ? '点空格放下第一张纸片 A。'
+          : '新纸片按落位顺序命名。要移动一张纸片，先点它，再点空格。')
+          : '点相邻纸片之间的「＋」贴胶布，再点胶布就能取下。',
+        guess: '点一张纸片，就能在立体图里为它选位置。',
+        fold: '点一条胶布，可以选它作为折痕。',
+      }[stage];
+      $('#board-tools').hidden = !editable;
+      $('#build-extras').hidden = !editable;
+      $('#place-mode').setAttribute('aria-pressed', mode === 'place');
+      $('#tape-mode').setAttribute('aria-pressed', mode === 'tape');
+      paletteButtons.forEach((item, i) => {
+        item.hidden = i > nextFace;
+        item.classList.toggle('picked', mode === 'place' && picked === i);
+        item.dataset.placed = Boolean(positions[i]);
+        item.setAttribute('aria-pressed', mode === 'place' && picked === i);
+      });
+      $('#remove-paper').disabled = picked === null || !positions[picked] || mode !== 'place';
+      renderCompactReference();
+    }
+
+    function refreshSteps() {
+      for (const name of ['build', 'guess', 'fold']) {
+        $('#step-' + name).setAttribute('aria-current', name === stage ? 'step' : 'false');
+        $('#' + name + '-panel').hidden = name !== stage;
+      }
+      $('#step-guess').disabled = !ready();
+      $('#begin-guess').disabled = !ready();
+      $('#step-fold').disabled = !ready() || !guessIsReady() || (stage === 'build' && !predictionsConfirmed);
+      $('#screen-toggle').hidden = stage !== 'fold';
+      const count = paperCount();
+      const joined = connectedCount();
+      note('#ready-status', count < 6 ? '还要摆 ' + (6 - count) + ' 张纸片。'
+        : joined < 6 ? '还没有连成一整张。用胶布把六张纸片连起来。'
+          : '六张纸片已经连起来了。进入预测，摆出你想象的正方体。');
+    }
+
+    function showScreen(screen) {
+      workspace.dataset.screen = screen;
+      $('#show-paper').setAttribute('aria-pressed', screen === 'paper');
+      $('#show-preview').setAttribute('aria-pressed', screen === 'preview');
+      dirty = true;
+    }
+
+    function go(next) {
+      if (next !== 'build' && !ready()) return;
+      if (next === 'fold' && !guessIsReady()) return;
+      const revisingInvalidLayout = next === 'build' && outcome?.ok === false;
+      if (revisingInvalidLayout) {
+        clearPredictionInputs();
+        resetFoldData({ preserveProblemMarks: true });
+        mode = flaggedTapes.size ? 'tape' : 'place';
+      }
+      if (stage !== next) {
+        animation = null;
+        autoplay = null;
+      }
+      stage = next;
+      workspace.dataset.stage = next;
+      if (revisingInvalidLayout) {
+        const hint = flaggedTapes.size ? '红色胶布连成了环，可以点红色胶布取下。'
+          : flagged.size ? '红框标出了会重合的纸片，可以移动其中一张。'
+            : '可以调整纸片的位置或胶布。';
+        note('#board-status', hint + ' 上一轮预测已清空。', 'error');
+      } else {
+        note('#board-status', '');
+      }
+      if (next === 'guess') {
+        $('#guess-fields-home').append(predictionForm);
+        refreshGuess();
+      }
+      if (next === 'fold') {
+        firstPrediction ??= { ...predictionSnapshot(), submittedAt: Date.now() };
+        predictionsConfirmed = true;
+        if (!model) {
+          model = makeModel(positions, tapedEdges());
+          activeHinge = model.edges[0].key;
+          const hinge = $('#hinge');
+          hinge.replaceChildren();
+          for (const edge of model.edges) hinge.add(new Option(edge.title + ' 的胶布', edge.key));
+          note('#fold-status', '选一条胶布手动折起，也可以从平面开始慢放。');
+        }
+        $('#hinge').value = activeHinge;
+        showScreen('preview');
+        foldButtons();
+        if (outcome) reportOutcome(outcome);
+      }
+      refreshSteps();
+      renderBoard();
+      renderLayoutHistory();
+      if (innerWidth <= 800) {
+        syncDockHeight();
+        const target = next === 'build' ? workspace : $('#' + next + '-panel');
+        const align = next === 'build' ? 'nearest' : 'start';
+        target.scrollIntoView({ block: align });
+      }
+    }
+
+    function clearPredictionInputs() {
+      predictions = Array(6).fill('');
+      guessPicked = 0;
+      oppositeGuesses = emptyOppositePairs();
+      adjacentLevel = '';
+    }
+
+    function resetFoldData({ preserveProblemMarks = false } = {}) {
+      model = null;
+      foldRecorded = false;
+      predictionsConfirmed = false;
+      adjacentFace = null;
+      neighborGuess.clear();
+      angles = {};
+      activeHinge = '';
+      if (!preserveProblemMarks) {
+        flagged.clear();
+        flaggedTapes.clear();
+      }
+      outcome = null;
+      firstPrediction = null;
+      hideFoldFeedback();
+      dirty = true;
+    }
+
+    function removeTapes(face) {
+      const count = tapes.size;
+      for (const key of tapes) {
+        if (key.includes(faceNames[face])) tapes.delete(key);
+      }
+      return count - tapes.size;
+    }
+
+    function placeOrSelect(face, x, y) {
+      if (face >= 0) {
+        pick(face);
+        return;
+      }
+      if (picked === null) return;
+      const name = label(picked);
+      const moving = Boolean(positions[picked]);
+      const removed = removeTapes(picked);
+      positions[picked] = { x, y };
+      if (picked === nextFace) nextFace++;
+      const waiting = positions.findIndex((value, i) => i < nextFace && !value);
+      picked = waiting >= 0 ? waiting : nextFace < faceNames.length ? nextFace : null;
+      note('#board-status', name + (moving ? '已移动。' : '已放好。')
+        + (removed ? '随它移动的 ' + removed + ' 条胶布已经取下。' : '')
+        + (paperCount() === 6 && !moving ? '接下来点「贴胶布」。' : ''));
+      clearPredictionInputs();
+      resetFoldData();
+      refreshSteps();
+      renderBoard();
+    }
+
+    function pick(face) {
+      picked = face;
+      mode = 'place';
+      note('#board-status', '已选 ' + label(face) + '。点一个空格' + (positions[face] ? '移动它。' : '放下它。'));
+      renderBoard();
+    }
+
+    function changeTape(edge) {
+      if (tapes.has(edge.key)) {
+        tapes.delete(edge.key);
+        note('#board-status', '已取下 ' + edge.title + ' 的胶布。');
+      } else {
+        tapes.add(edge.key);
+        note('#board-status', '已用胶布把 ' + label(edge.i) + '和' + label(edge.j) + '连起来。');
+      }
+      resetFoldData();
+      refreshSteps();
+      renderBoard();
+    }
+
+    const paletteButtons = faceNames.map((name, i) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.textContent = name;
+      item.title = '选 ' + label(i);
+      item.setAttribute('aria-label', item.title);
+      item.style.setProperty('--face', faceColors[i]);
+      item.addEventListener('click', () => pick(i));
+      $('#palette').append(item);
+      return item;
+    });
+
+    button('place-mode', () => { mode = 'place'; note('#board-status', ''); renderBoard(); });
+    button('tape-mode', () => {
+      mode = 'tape';
+      note('#board-status', neighbors(positions).length ? '' : '先把两张纸片摆在相邻的格子里。');
+      renderBoard();
+    });
+    button('remove-paper', () => {
+      if (picked === null || !positions[picked]) return;
+      const removed = removeTapes(picked);
+      positions[picked] = null;
+      clearPredictionInputs();
+      resetFoldData();
+      note('#board-status', '已取回 ' + label(picked) + (removed ? '，并取下它的胶布。' : '。'));
+      refreshSteps();
+      renderBoard();
+    });
+    function startNewRound() {
+      positions = faceNames.map(() => null);
+      nextFace = 0;
+      tapes = new Set();
+      clearPredictionInputs();
+      resetCatView();
+      picked = 0;
+      mode = 'place';
+      view.yaw = .58;
+      view.pitch = .67;
+      resetFoldData();
+      go('build');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      $('#step-build').focus({ preventScroll: true });
+    }
+    button('new-round', startNewRound);
+    button('step-build', () => go('build'));
+    button('step-guess', () => go('guess'));
+    button('step-fold', () => go('fold'));
+    button('begin-guess', () => go('guess'));
+    button('begin-fold', () => go('fold'));
+    button('show-paper', () => showScreen('paper'));
+    button('show-preview', () => showScreen('preview'));
+    button('see-fold-results', focusAnswers);
+    button('back-to-layout', () => {
+      go('build');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      $('#step-build').focus({ preventScroll: true });
+    });
+    button('recheck', () => {
+      if (!outcome?.ok || !guessIsReady()) return;
+      reportOutcome(outcome);
+      focusAnswers();
+    });
+
+    function makeSelect(options, current, placeholder) {
+      const select = document.createElement('select');
+      if (placeholder) select.add(new Option(placeholder, ''));
+      for (const item of options) select.add(new Option(item.text, item.value));
+      select.value = current;
+      return select;
+    }
+
+    function wrapField(text, input) {
+      const field = document.createElement('label');
+      field.className = 'field';
+      const name = document.createElement('span');
+      name.textContent = text;
+      field.append(name, input);
+      return field;
+    }
+
+    const nameOptions = faceNames.map((text, i) => ({ value: String(i), text }));
+    function relationIssue() {
+      const seen = new Set();
+      for (const { a, b } of oppositeGuesses) {
+        for (const face of [a, b]) {
+          if (!face) continue;
+          if (seen.has(face)) return label(+face) + '在相对面里用了两次，每张纸片只用一次。';
+          seen.add(face);
+        }
+      }
+      if (seen.size !== faceNames.length) return '请把六张纸片分成三对相对面。';
+      if (adjacentFace === null) return '请选择相邻面题的难度。';
+      if (neighborGuess.size !== 4) return '请为' + label(adjacentFace) + '选出四张相邻的纸片。';
+      return '';
+    }
+
+    function guessIsReady() {
+      return predictions.every(Boolean) && !relationIssue();
+    }
+
+    function updateGuessStatus() {
+      const remaining = predictions.filter((value) => !value).length;
+      const issue = relationIssue();
+      const complete = guessIsReady();
+      $('#begin-fold').disabled = !complete;
+      $('#step-fold').disabled = !complete || !ready();
+      const pending = remaining ? '还有 ' + remaining + ' 张纸片没摆进立体图。' : issue;
+      if (stage === 'fold') {
+        $('#recheck').disabled = !complete;
+        note('#review-status', pending || '改好后，点「再检查」。');
+      } else {
+        note('#guess-status', pending || '答案已填完，可以提交预测、开始折叠。');
+      }
+    }
+
+    function editGuess() {
+      updateGuessStatus();
+    }
+
+    function refreshGuess() {
+      renderPlacement();
+      renderPairs();
+      if (adjacentLevel && adjacentFace === null) adjacentFace = pickAdjacentFace(adjacentLevel, tapedEdges());
+      renderAdjacentQuestion();
+      updateGuessStatus();
+    }
+
+    const directionAt = (value) => directions.find((side) => side.value === value);
+    const firstUnplaced = () => predictions.findIndex((value) => !value);
+    const placementPalette = faceNames.map((_, face) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.style.setProperty('--face', faceColors[face]);
+      item.addEventListener('click', () => pickPrediction(face));
+      $('#guess-palette').append(item);
+      return item;
+    });
+
+    function pickPrediction(face) {
+      guessPicked = face;
+      renderBoard();
+      renderPlacement();
+    }
+
+    function placePrediction(side) {
+      if (guessPicked < 0) return;
+      const face = guessPicked;
+      const prior = predictions[face];
+      const occupant = predictions.indexOf(side);
+      if (occupant >= 0 && occupant !== face) predictions[occupant] = directionAt(prior) ? prior : '';
+      predictions[face] = side;
+      guessPicked = firstUnplaced();
+      const displaced = occupant >= 0 && occupant !== face
+        ? label(occupant) + (directionAt(prior) ? '和它交换了位置。' : '已回到待摆区。')
+        : '';
+      renderBoard();
+      renderPlacement(label(face) + '已摆入立体图。' + displaced);
+      editGuess();
+    }
+
+    function renderPlacement(message = '') {
+      placementPalette.forEach((item, face) => {
+        const side = predictions[face];
+        const where = directionAt(side);
+        item.textContent = faceNames[face] + (where ? ' ✓' : side === unsupported ? ' ?' : '');
+        item.title = label(face) + (where ? '，已摆入立体图' : side === unsupported ? '，暂不确定' : '，未摆放');
+        item.setAttribute('aria-label', item.title);
+        item.classList.toggle('picked', face === guessPicked);
+        item.classList.toggle('needs-review', stage === 'fold' && Boolean(reviewGrade?.placementFaces.has(face)));
+        item.setAttribute('aria-pressed', face === guessPicked);
+      });
+      const next = guessPicked >= 0 ? '已选 ' + label(guessPicked) + '，请点立体图选位置。'
+        : firstUnplaced() >= 0 ? '还有纸片待摆。选一张纸片，再点立体图。'
+          : '成品图的预测已填写。要调整，可以再选一张纸片。';
+      note('#placement-status', (message ? message + ' ' : '') + next);
+      $('#remove-guess').disabled = guessPicked < 0 || !predictions[guessPicked];
+      $('#unsure-guess').disabled = firstUnplaced() < 0;
+      for (const panel of orientationPanels) if (panel.interactive) drawOrientation(panel);
+    }
+
+    button('remove-guess', () => {
+      if (guessPicked < 0 || !predictions[guessPicked]) return;
+      predictions[guessPicked] = '';
+      renderPlacement(label(guessPicked) + '已取回。');
+      editGuess();
+    });
+
+    button('unsure-guess', () => {
+      predictions = predictions.map((value) => value || unsupported);
+      guessPicked = -1;
+      renderBoard();
+      renderPlacement('尚未放入的纸片已记为「暂不确定」。');
+      editGuess();
+    });
+
+    function renderPairs() {
+      $('#pair-guesses').replaceChildren(...oppositeGuesses.map((pair, index) => {
+        const row = document.createElement('div');
+        row.className = 'pair';
+        row.setAttribute('role', 'group');
+        const title = '第 ' + (index + 1) + ' 对';
+        row.setAttribute('aria-label', title + '相对面');
+        const heading = document.createElement('strong');
+        heading.className = 'pair-title';
+        heading.classList.toggle('needs-review', stage === 'fold' && reviewGrade?.pairs[index] === false);
+        heading.textContent = title;
+        row.append(heading);
+        const a = makeSelect(nameOptions, pair.a, '选面');
+        const b = makeSelect(nameOptions, pair.b, '选面');
+        for (const [input, prop, side] of [[a, 'a', '第一个面'], [b, 'b', '第二个面']]) {
+          input.setAttribute('aria-label', title + '相对面的' + side);
+          input.addEventListener('change', () => { pair[prop] = input.value; editGuess(); });
+          row.append(wrapField(side, input));
+        }
+        return row;
+      }));
+    }
+
+    function pickAdjacentFace(level, edges) {
+      const clues = faceNames.map(() => 0);
+      for (const { i, j } of edges) {
+        clues[i]++;
+        clues[j]++;
+      }
+      return clues.indexOf(level === 'easy' ? Math.max(...clues) : Math.min(...clues));
+    }
+
+    const difficultyButtons = document.querySelectorAll('[data-adjacent-level]');
+    difficultyButtons.forEach((control) => control.addEventListener('click', () => {
+      if (firstPrediction) return;
+      const level = control.dataset.adjacentLevel;
+      if (adjacentLevel === level && adjacentFace !== null) return;
+      adjacentLevel = level;
+      adjacentFace = pickAdjacentFace(level, tapedEdges());
+      neighborGuess.clear();
+      renderAdjacentQuestion();
+      renderBoard();
+      editGuess();
+    }));
+
+    const neighborButtons = faceNames.map((name, face) => {
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.textContent = name;
+      control.dataset.neighborFace = name;
+      control.style.setProperty('--face', faceColors[face]);
+      control.setAttribute('aria-label', label(face));
+      control.addEventListener('click', () => {
+        if (adjacentFace === null || face === adjacentFace) return;
+        if (neighborGuess.has(face)) neighborGuess.delete(face);
+        else neighborGuess.add(face);
+        renderAdjacentQuestion();
+        editGuess();
+      });
+      $('#adjacent-choices').append(control);
+      return control;
+    });
+
+    function renderAdjacentQuestion() {
+      const questionSubmitted = Boolean(firstPrediction);
+      $('#adjacent-levels').hidden = questionSubmitted;
+      $('#adjacent-instruction').hidden = questionSubmitted;
+      difficultyButtons.forEach((control) => {
+        control.setAttribute('aria-pressed', control.dataset.adjacentLevel === adjacentLevel);
+      });
+      $('#adjacent-choices').hidden = adjacentFace === null;
+      neighborButtons.forEach((control, face) => {
+        control.hidden = face === adjacentFace;
+        control.classList.toggle('picked', neighborGuess.has(face));
+        control.classList.toggle('needs-review', stage === 'fold' && neighborGuess.has(face)
+          && Boolean(reviewGrade && !reviewGrade.adjacentFaces.includes(face)));
+        control.setAttribute('aria-pressed', neighborGuess.has(face));
+      });
+      note('#adjacent-prompt', adjacentFace === null ? ''
+        : '请找出与' + label(adjacentFace) + '相邻的四张纸片。已选 ' + neighborGuess.size + ' / 4 张。');
+    }
+
+    const centerOfCube = [0, .5, 0];
+    const diagramCamera = unit([.85, .9, 1.2]);
+    const diagramRight = unit(cross([0, 1, 0], diagramCamera));
+    const diagramUp = cross(diagramCamera, diagramRight);
+    const referenceFaces = directions.map((side) => {
+      const n = scale(sub(side.center, centerOfCube), 2);
+      const u = Math.abs(n[0]) < .5 ? [.5, 0, 0] : [0, 0, .5];
+      const v = cross(n, u);
+      return { ...side, front: dot(n, diagramCamera) > 0, depth: dot(side.center, diagramCamera),
+        points: [sub(sub(side.center, u), v), add(sub(side.center, v), u),
+          add(add(side.center, u), v), add(sub(side.center, u), v)] };
+    });
+    const referenceEdges = [];
+    referenceFaces.forEach((a, i) => {
+      for (const b of referenceFaces.slice(i + 1)) {
+        const shared = a.points.filter((p) => b.points.some((q) => length(sub(p, q)) < epsilon));
+        if (shared.length === 2) referenceEdges.push({ points: shared, hidden: !a.front && !b.front });
+      }
+    });
+
+    const orientationPanels = [];
+    for (const [host, interactive] of [[$('#reference-cubes'), false], [$('#guess-cubes'), true]]) {
+      for (const schematic of [false, true]) {
+        const figure = document.createElement('figure');
+        figure.className = 'orientation-card';
+        const name = schematic ? '透视图' : '实物图';
+        figure.setAttribute('aria-label', name);
+        const title = document.createElement('figcaption');
+        title.textContent = name;
+        const plot = document.createElement('div');
+        plot.className = 'orientation-plot';
+        const drawing = document.createElement('canvas');
+        drawing.setAttribute('aria-hidden', 'true');
+        plot.append(drawing);
+        const slots = new Map();
+        for (const face of referenceFaces.filter((side) => schematic || side.front)) {
+          const slot = document.createElement(interactive ? 'button' : 'span');
+          slot.className = 'orientation-slot' + (face.front ? '' : ' rear');
+          if (slot.tagName === 'BUTTON') {
+            slot.type = 'button';
+            slot.dataset.place = face.value;
+            slot.addEventListener('click', () => placePrediction(face.value));
+          }
+          plot.append(slot);
+          slots.set(face.value, slot);
+        }
+        const caption = document.createElement('p');
+        caption.className = 'orientation-caption';
+        caption.textContent = schematic ? '虚线表示被挡住的边' : '被挡住的面可以在透视图里看';
+        figure.append(title, plot, caption);
+        host.append(figure);
+        const panel = { interactive, schematic, plot, drawing, slots, g: drawing.getContext('2d'), zones: [] };
+        orientationPanels.push(panel);
+        drawOrientation(panel);
+        new ResizeObserver(() => drawOrientation(panel)).observe(plot);
+        if (interactive && !schematic) drawing.addEventListener('click', (event) => {
+          const box = drawing.getBoundingClientRect();
+          const p = { x: event.clientX - box.left, y: event.clientY - box.top };
+          const face = panel.zones.find((zone) => {
+            const edges = zone.points.map((a, i) => edgeSide(a, zone.points[(i + 1) % 4], p));
+            return zone.front && (edges.every((n) => n >= 0) || edges.every((n) => n <= 0));
+          });
+          if (face) placePrediction(face.value);
+        });
+      }
+    }
+
+    function drawOrientation(panel) {
+      const { plot, drawing, slots, g, interactive, schematic } = panel;
+      const w = plot.clientWidth;
+      const h = plot.clientHeight;
+      if (!w || !h) return;
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      if (drawing.width !== Math.round(w * dpr) || drawing.height !== Math.round(h * dpr)) {
+        drawing.width = Math.round(w * dpr);
+        drawing.height = Math.round(h * dpr);
+      }
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      g.lineJoin = 'round';
+      const zoom = Math.min((w - 14) / 1.42, (h - 42) / 1.6, 103);
+      const point = (p) => {
+        const offset = sub(p, centerOfCube);
+        return { x: w / 2 + dot(offset, diagramRight) * zoom, y: h / 2 - dot(offset, diagramUp) * zoom };
+      };
+      const occupants = new Map();
+      if (interactive) {
+        predictions.forEach((side, i) => { if (directionAt(side)) occupants.set(side, i); });
+      }
+      const ordered = [...referenceFaces].sort((a, b) => a.depth - b.depth);
+      panel.zones = ordered.map((face) => ({ ...face, points: face.points.map(point) }));
+      for (const face of panel.zones) {
+        if (!schematic && !face.front) continue;
+        const color = occupants.has(face.value) ? faceColors[occupants.get(face.value)] : null;
+        if (schematic && !color) continue;
+        g.beginPath();
+        face.points.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y));
+        g.closePath();
+        g.globalAlpha = schematic ? .34 : 1;
+        g.fillStyle = color || ({ top: '#fbefd1', front: '#e8f1e4', right: '#bcd5c7' })[face.value];
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      for (const edge of referenceEdges) {
+        if (edge.hidden && !schematic) continue;
+        const [a, b] = edge.points.map(point);
+        g.beginPath();
+        g.setLineDash(edge.hidden ? [4, 3] : []);
+        g.strokeStyle = edge.hidden ? '#687773' : '#425e52';
+        g.lineWidth = edge.hidden ? 1.2 : 1.4;
+        g.moveTo(a.x, a.y);
+        g.lineTo(b.x, b.y);
+        g.stroke();
+      }
+      g.setLineDash([]);
+      const offsets = { top: [0, -6], bottom: [0, 12], front: [-4, 3], right: [4, 3], back: [5, -1], left: [-5, -1] };
+      for (const [side, slot] of slots) {
+        const face = referenceFaces.find((item) => item.value === side);
+        const center = point(face.center);
+        const [dx, dy] = offsets[side];
+        slot.style.left = clamp(center.x + dx, 24, w - 24) + 'px';
+        slot.style.top = clamp(center.y + dy, 15, h - 15) + 'px';
+        const occupant = occupants.get(side);
+        slot.classList.toggle('filled', occupant !== undefined);
+        slot.classList.toggle('picked', interactive && occupant === guessPicked);
+        if (occupant !== undefined) slot.style.setProperty('--face', faceColors[occupant]);
+        slot.replaceChildren();
+        if (occupant !== undefined) {
+          const tile = document.createElement('b');
+          tile.textContent = faceNames[occupant];
+          slot.append(tile);
+        }
+        if (!interactive || side === 'bottom') slot.append(document.createTextNode(face.text));
+        else if (occupant === undefined) slot.append(document.createTextNode('+'));
+        if (slot.tagName === 'BUTTON') {
+          slot.setAttribute('aria-label', '放到' + face.text + (occupant === undefined ? '' : '，现在是' + label(occupant)));
+          slot.disabled = guessPicked < 0;
+        }
+      }
+    }
+
+    function chooseHinge(key) {
+      if (animation || autoplay) return;
+      activeHinge = key;
+      $('#hinge').value = key;
+      renderBoard();
+      foldButtons();
+      dirty = true;
+    }
+
+    function foldButtons() {
+      const busy = Boolean(animation || autoplay);
+      const angle = angles[activeHinge] || 0;
+      $('#hinge').disabled = busy;
+      $('#fold-up').disabled = busy || !activeHinge || angle >= quarter - epsilon;
+      $('#fold-down').disabled = busy || angle <= epsilon;
+      $('#play').disabled = Boolean(animation && !autoplay);
+      $('#play').textContent = autoplay ? (autoplay.paused ? '继续慢放' : '暂停慢放') : '慢放验证';
+      $('#flat').disabled = !busy && !Object.values(angles).some((a) => a > epsilon) && !outcome && !flagged.size;
+    }
+
+    function animateAngle(key, end, duration, finish) {
+      animation = { key, from: angles[key] || 0, end, duration, elapsed: 0, finish };
+      foldButtons();
+      renderBoard();
+      dirty = true;
+    }
+
+    function clearResult() {
+      outcome = null;
+      foldRecorded = false;
+      flagged.clear();
+      flaggedTapes.clear();
+      hideFoldFeedback();
+      dirty = true;
+    }
+
+    function reportCollision(faces) {
+      flagged = new Set(faces);
+      note('#fold-status', label(faces[0]) + '和' + label(faces[1])
+        + '会碰到，已停在碰到之前。可以换一条胶布先折，或用慢放检查拼法。', 'error');
+    }
+
+    function finishMove(collision) {
+      if (collision) {
+        const result = matchesCube(model);
+        if (result.ok) reportCollision(collision);
+        else reportOutcome(result);
+      } else if (model.edges.every((edge) => angles[edge.key] >= quarter - epsilon)) {
+        reportOutcome(matchesCube(model));
+      } else {
+        const done = model.edges.filter((edge) => angles[edge.key] >= quarter - epsilon).length;
+        note('#fold-status', '已有 ' + done + ' 条折痕折到 90°。选下一条胶布继续。');
+      }
+      foldButtons();
+      renderBoard();
+    }
+
+    function manual(goal) {
+      if (animation || autoplay || !model || !activeHinge) return;
+      const edge = model.edges.find((item) => item.key === activeHinge);
+      clearResult();
+      if (!model.bridges.has(activeHinge)) {
+        reportOutcome(matchesCube(model));
+        renderBoard();
+        return;
+      }
+      const { angle, collision } = sweep(model, angles, activeHinge, goal);
+      if (Math.abs(angle - (angles[activeHinge] || 0)) < epsilon && collision) {
+        finishMove(collision);
+        return;
+      }
+      note('#fold-status', (goal ? '正在沿 ' : '正在放平 ') + edge.title + ' 的折痕。');
+      animateAngle(activeHinge, angle, 550, () => finishMove(collision));
+    }
+
+    function predictionSnapshot() {
+      return {
+        placement: [...predictions],
+        pairs: oppositeGuesses.map(({ a, b }) => [Number(a), Number(b)]),
+        adjacentFace,
+        neighbors: [...neighborGuess],
+      };
+    }
+
+    function surfaceRelation(a, b) {
+      return dot(sub(a.center, centerOfCube), sub(b.center, centerOfCube)) < -.125 ? opposite : adjacent;
+    }
+
+    const placedSides = (placement) => placement.map(directionAt);
+    const pairNames = (a, b) => faceNames[a] + ' 和 ' + faceNames[b];
+
+    function compareArrangement(actual, placement) {
+      const guessed = placedSides(placement);
+      const wrong = [];
+      let compared = 0;
+      for (let a = 0; a < faceNames.length; a++) {
+        for (let b = a + 1; b < faceNames.length; b++) {
+          const relation = surfaceRelation(actual[a], actual[b]);
+          const name = pairNames(a, b);
+          if (!guessed[a] || !guessed[b]) continue;
+          compared++;
+          const prediction = surfaceRelation(guessed[a], guessed[b]);
+          if (prediction !== relation) wrong.push({ a, b, name, prediction });
+        }
+      }
+      return { compared, wrong, unplaced: guessed.filter((side) => !side).length };
+    }
+
+    function gradePrediction(result, answer) {
+      const { sides } = result;
+      const arrangement = compareArrangement(sides, answer.placement);
+      const placementFaces = new Set(arrangement.wrong.flatMap(({ a, b }) => [a, b]));
+      placedSides(answer.placement).forEach((side, face) => { if (!side) placementFaces.add(face); });
+      const pairs = answer.pairs.map(([a, b]) => surfaceRelation(sides[a], sides[b]) === opposite);
+      const adjacentFaces = sides.flatMap((side, i) =>
+        i !== answer.adjacentFace && surfaceRelation(sides[answer.adjacentFace], side) === adjacent ? [i] : []);
+      const extra = answer.neighbors.filter((face) => !adjacentFaces.includes(face));
+      return { arrangement, placementFaces, pairs, adjacentFaces, extra,
+        allCorrect: !placementFaces.size && pairs.every(Boolean) && !extra.length };
+    }
+
+    function answerLine(text, style = '') {
+      const item = document.createElement('li');
+      item.className = style;
+      item.textContent = text;
+      return item;
+    }
+
+    function showFirstPrediction() {
+      const { placement, pairs, adjacentFace: target, neighbors: selected } = firstPrediction;
+      const guessed = placedSides(placement);
+      const inferred = [];
+      for (let a = 0; a < guessed.length; a++) {
+        for (let b = a + 1; b < guessed.length; b++) {
+          if (guessed[a] && guessed[b] && surfaceRelation(guessed[a], guessed[b]) === opposite) {
+            inferred.push(pairNames(a, b));
+          }
+        }
+      }
+      const unsure = guessed.flatMap((side, i) => side ? [] : [faceNames[i]]);
+      $('#first-answer-list').replaceChildren(
+        answerLine('第一次摆出的成品图：' + (inferred.length ? '相对的面是 ' + inferred.join('、') + '。' : '暂时没摆出相对的一对。')
+          + (unsure.length ? ' 暂不确定的纸片是 ' + unsure.join('、') + '。' : '')),
+        answerLine('第一次填的三对相对面：' + pairs.map(([a, b]) => pairNames(a, b)).join('、') + '。'),
+        answerLine('第一次选与' + label(target) + '相邻的面：' + selected.map((i) => faceNames[i]).join('、') + '。'),
+      );
+    }
+
+    function focusAnswers() {
+      const answers = $('#answers');
+      if (answers.hidden) return;
+      answers.focus({ preventScroll: true });
+      answers.scrollIntoView({ block: 'start' });
+    }
+
+    function hideFoldFeedback() {
+      reviewGrade = null;
+      $('#answers').hidden = true;
+      $('#review-panel').hidden = true;
+      $('#see-fold-results').hidden = true;
+      $('#back-to-layout').hidden = true;
+      $('#open-cat').hidden = true;
+      $('#first-answer-list').closest('details').open = false;
+    }
+
+    function showGrade(result) {
+      const answer = predictionSnapshot();
+      const grade = gradePrediction(result, answer);
+      reviewGrade = grade;
+      const { compared, wrong, unplaced } = grade.arrangement;
+      const toReview = [];
+      if (grade.placementFaces.size) toReview.push('立体图摆放');
+      if (!grade.pairs.every(Boolean)) toReview.push('相对面');
+      if (grade.extra.length) toReview.push('相邻面');
+      note('#answer-summary', grade.allCorrect ? '三项预测全对！'
+        : toReview.length === 1 && grade.placementFaces.size ? '两道关系题都答对了。只需调整立体图摆放。'
+          : '请再看看' + toReview.join('和') + '。');
+      const arrangementText = compared ? '你摆出的立体图里，有 ' + (compared - wrong.length) + ' / ' + compared + ' 组关系和折好的正方体一致。'
+        : '立体图里还没有两张已摆好的纸片。';
+      note('#arrangement-result', arrangementText + (unplaced ? ' 还有 ' + unplaced + ' 张纸片待摆放。' : ''),
+        grade.placementFaces.size ? 'changed' : 'correct');
+      const arrangementNotes = $('#arrangement-notes');
+      arrangementNotes.replaceChildren(...wrong.map(({ name, prediction }) =>
+        answerLine('你把 ' + name + ' 摆成了' + prediction + '，请对照折好的图再看。', 'changed')));
+      arrangementNotes.hidden = !wrong.length;
+      $('#opposite-notes').replaceChildren(...answer.pairs.map(([a, b], index) => {
+        const right = grade.pairs[index];
+        return answerLine('第 ' + (index + 1) + ' 对填的是 ' + pairNames(a, b)
+          + (right ? '，这两个面确实相对。' : '，请对照折好的图再看。'), right ? 'correct' : 'changed');
+      }));
+      const found = 4 - grade.extra.length;
+      const neighbors = grade.extra.length
+        ? '与' + label(answer.adjacentFace) + '相邻的四张纸片，你找对了 ' + found + ' 张。请再看看 '
+          + grade.extra.map((i) => label(i)).join('、') + '。'
+        : '与' + label(answer.adjacentFace) + '相邻的四张纸片，你都找对了！';
+      note('#neighbors-result', neighbors, found === 4 ? 'correct' : 'changed');
+      showFirstPrediction();
+      $('#answers').hidden = false;
+      $('#review-panel').hidden = grade.allCorrect;
+      $('#open-cat').hidden = !grade.allCorrect;
+      if (grade.allCorrect) {
+        updateCatEntry();
+      }
+      const shortcut = $('#see-fold-results');
+      shortcut.textContent = grade.allCorrect ? '查看预测结果' : '查看并修改预测';
+      shortcut.hidden = false;
+      note('#fold-status', grade.allCorrect
+        ? '折成了正方体，预测也全对！你把相邻面和相对面都想清楚了。'
+        : '折成了正方体。需要再看的项已标出，可以看着正方体修改。');
+      if (!grade.allCorrect) {
+        $('#review-fields').append(predictionForm);
+        refreshGuess();
+      }
+    }
+
+    function reportOutcome(result) {
+      outcome = result;
+      if (result.ok) {
+        rememberFoldedLayout();
+        flagged.clear();
+        flaggedTapes.clear();
+        $('#back-to-layout').hidden = true;
+        showGrade(result);
+      } else {
+        hideFoldFeedback();
+        $('#back-to-layout').hidden = false;
+        if (result.cycle?.length) {
+          flagged = new Set(result.cycle.flatMap(({ i, j }) => [i, j]));
+          flaggedTapes = new Set(result.cycle.map(({ key }) => key));
+          note('#fold-status', '这张拼法折不成正方体。' + result.cycle.map(({ title }) => title).join('、')
+            + ' 的胶布连成了环。回到拼摆，试着取下一条标红的胶布。', 'error');
+        } else if (result.conflicts?.length) {
+          flagged = new Set(result.conflicts.flatMap(({ occupying }) => occupying));
+          const first = result.conflicts[0];
+          note('#fold-status', '这张拼法折不成正方体。' + first.occupying.map(label).join('和')
+            + '会叠在同一个面上。回到拼摆，试着移动其中一张。', 'error');
+        } else {
+          note('#fold-status', '六张纸片无法围成封闭的正方体。回到拼摆调整纸片或胶布，再试一次。', 'error');
+        }
+      }
+      dirty = true;
+    }
+
+    function nextAuto() {
+      const current = autoplay;
+      const key = current.moves.shift();
+      if (!key) {
+        autoplay = null;
+        if (current.result.ok && !model.edges.every((edge) => angles[edge.key] >= quarter - epsilon)) {
+          note('#fold-status', '这张图可以折成立方体。慢放停在需要调整折叠顺序的位置，可选择胶布继续手动折。');
+        } else {
+          reportOutcome(current.result);
+        }
+        foldButtons();
+        renderBoard();
+        return;
+      }
+      activeHinge = key;
+      $('#hinge').value = key;
+      note('#fold-status', '慢放第 ' + (++current.step) + ' 步，沿 ' + model.edges.find((edge) => edge.key === key).title + ' 的胶布折起。');
+      animateAngle(key, quarter, 1050, nextAuto);
+    }
+
+    function startOrPause() {
+      if (!model) return;
+      if (autoplay) {
+        autoplay.paused = !autoplay.paused;
+        foldButtons();
+        return;
+      }
+      if (animation) return;
+      angles = {};
+      clearResult();
+      autoplay = { moves: planFold(model), result: matchesCube(model), step: 0, paused: false };
+      nextAuto();
+    }
+
+    let previousTime = performance.now();
+    function frame(now) {
+      const dt = clamp(now - previousTime, 0, 50);
+      previousTime = now;
+      if (animation && !autoplay?.paused) {
+        const motion = animation;
+        motion.elapsed = Math.min(motion.elapsed + dt, motion.duration);
+        angles[motion.key] = motion.from + (motion.end - motion.from) * smooth(motion.elapsed / motion.duration);
+        dirty = true;
+        if (motion.elapsed === motion.duration) {
+          angles[motion.key] = motion.end;
+          animation = null;
+          motion.finish();
+        }
+      }
+      if (dirty && stage === 'fold' && model) drawFold();
+      requestAnimationFrame(frame);
+    }
+
+    $('#hinge').addEventListener('change', (event) => chooseHinge(event.target.value));
+    button('fold-up', () => manual(quarter));
+    button('fold-down', () => manual(0));
+    button('play', startOrPause);
+    button('flat', () => {
+      animation = null;
+      autoplay = null;
+      angles = {};
+      clearResult();
+      note('#fold-status', '纸片已放平，胶布和预测都还在。');
+      renderBoard();
+      foldButtons();
+    });
+    document.querySelectorAll('[data-camera]').forEach((control) => control.addEventListener('click', () => {
+      const direction = control.dataset.camera;
+      if (direction === 'reset') {
+        view.yaw = .58;
+        view.pitch = .67;
+      } else if (direction === 'left' || direction === 'right') {
+        view.yaw += direction === 'left' ? Math.PI / 12 : -Math.PI / 12;
+      } else {
+        view.pitch = clamp(view.pitch + (direction === 'up' ? -Math.PI / 12 : Math.PI / 12), -.65, 1.52);
+      }
+      dirty = true;
+    }));
+
+    function edgeSide(a, b, point) {
+      return (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x);
+    }
+
+    function clipInterval(interval, from, to) {
+      if (from < 0 && to < 0) return false;
+      if (from < 0) interval[0] = Math.max(interval[0], from / (from - to));
+      if (to < 0) interval[1] = Math.min(interval[1], from / (from - to));
+      return interval[1] - interval[0] > epsilon;
+    }
+
+    function projectSegment(a, b, surfaces, screen, ignored) {
+      if (Math.hypot(a.x - b.x, a.y - b.y) < epsilon) return [];
+      const covered = [];
+      for (const face of surfaces) {
+        if (ignored.includes(face.i)) continue;
+        const interval = [0, 1];
+        const sign = Math.sign(face.n.z);
+        const behind = clipInterval(interval, face.depth(a) - a.z - epsilon, face.depth(b) - b.z - epsilon);
+        if (behind && face.points.every((p, i) => {
+          const q = face.points[(i + 1) % face.points.length];
+          return clipInterval(interval, sign * edgeSide(p, q, a), sign * edgeSide(p, q, b));
+        })) covered.push(interval);
+      }
+      const pieces = [];
+      const delta = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+      const at = (t) => ({ x: a.x + t * delta.x, y: a.y + t * delta.y, z: a.z + t * delta.z });
+      const addPiece = (from, to, hidden) => {
+        if (to - from <= epsilon) return;
+        pieces.push({ a: screen(at(from)), b: screen(at(to)), depth: at((from + to) / 2).z, hidden });
+      };
+      const merged = [];
+      for (const [from, to] of covered.sort((u, v) => u[0] - v[0])) {
+        const last = merged.at(-1);
+        if (last && from <= last[1] + epsilon) last[1] = Math.max(last[1], to);
+        else merged.push([from, to]);
+      }
+      let start = 0;
+      for (const [from, to] of merged) {
+        addPiece(start, from, false);
+        addPiece(from, to, true);
+        start = to;
+      }
+      addPiece(start, 1, false);
+      return pieces;
+    }
+
+    function tapeAt(event) {
+      if (stage !== 'fold' || animation || autoplay || !model) return '';
+      if (dirty) drawFold();
+      const canvas = event.currentTarget;
+      const box = canvas.getBoundingClientRect();
+      const targets = canvas === foldDiagram ? diagramTapeTargets : tapeTargets;
+      const point = { x: event.clientX - box.left, y: event.clientY - box.top };
+      const tolerance = event.pointerType === 'touch' ? 19 : 11;
+      let closest = null;
+      for (const tape of targets) {
+        const dx = tape.b.x - tape.a.x;
+        const dy = tape.b.y - tape.a.y;
+        const span = dx * dx + dy * dy;
+        if (span < 9) continue;
+        const at = clamp(((point.x - tape.a.x) * dx + (point.y - tape.a.y) * dy) / span, 0, 1);
+        const distance = Math.hypot(point.x - tape.a.x - at * dx, point.y - tape.a.y - at * dy);
+        if (distance > tolerance) continue;
+        if (!closest || distance < closest.distance - .5 || (
+          Math.abs(distance - closest.distance) <= .5 && tape.depth > closest.depth
+        )) closest = { key: tape.key, distance, depth: tape.depth };
+      }
+      return closest?.key || '';
+    }
+
+    for (const canvas of [preview, foldDiagram]) {
+      canvas.addEventListener('click', (event) => {
+        const key = tapeAt(event);
+        if (key) chooseHinge(key);
+      });
+      canvas.addEventListener('pointermove', (event) => {
+        if (event.pointerType !== 'mouse') return;
+        const key = tapeAt(event);
+        if (hoveredTape !== key) {
+          hoveredTape = key;
+          canvas.style.cursor = key ? 'pointer' : '';
+          dirty = true;
+        }
+      });
+      canvas.addEventListener('pointerleave', () => {
+        hoveredTape = '';
+        canvas.style.cursor = '';
+        dirty = true;
+      });
+    }
+
+    function depthClip(points, distance) {
+      const result = [];
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i];
+        const b = points[(i + 1) % points.length];
+        const d = distance(a);
+        const e = distance(b);
+        if (d >= 0) result.push(a);
+        if ((d >= 0) !== (e >= 0)) {
+          const t = d / (d - e);
+          result.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+        }
+      }
+      return result;
+    }
+
+    function pathOf(ctx, points) {
+      ctx.moveTo(points[0].x, points[0].y);
+      for (const point of points.slice(1)) ctx.lineTo(point.x, point.y);
+      ctx.closePath();
+    }
+
+    function stroke(ctx, { a, b }, color, width, dashes = []) {
+      ctx.beginPath();
+      ctx.setLineDash(dashes);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function foldBadge(ctx, spot, face, radius, hidden = false) {
+      ctx.beginPath();
+      ctx.arc(spot.x, spot.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = hidden ? '#f6f8f3' : '#2b4436';
+      ctx.fill();
+      ctx.fillStyle = hidden ? '#4e6359' : '#fff';
+      ctx.font = '700 ' + Math.round(radius * 1.2) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(faceNames[face], spot.x, spot.y + .5);
+    }
+
+    function drawSolidFold(ctx, surfaces, screen, w, h, zoom) {
+      for (const face of surfaces) {
+        const points = face.points.map(screen);
+        ctx.save();
+        ctx.beginPath();
+        pathOf(ctx, points);
+        ctx.clip();
+        // Closer paper masks the paper and letter behind it.
+        for (const other of surfaces) {
+          if (other === face) continue;
+          const polygon = depthClip(other.points, (p) => other.depth(p) - face.depth(p) - epsilon);
+          if (polygon.length < 3) continue;
+          ctx.beginPath();
+          ctx.rect(0, 0, w, h);
+          pathOf(ctx, polygon.map(screen));
+          ctx.clip('evenodd');
+        }
+        ctx.fillStyle = faceColors[face.i];
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(25,49,36,' + (.13 * (1 - Math.abs(face.n.z))) + ')';
+        ctx.fillRect(0, 0, w, h);
+        ctx.beginPath();
+        pathOf(ctx, points);
+        ctx.lineWidth = flagged.has(face.i) ? 6 : 2.25;
+        ctx.strokeStyle = flagged.has(face.i) ? '#a6382c' : '#425b4d';
+        ctx.stroke();
+        if (Math.abs(face.n.z) > .12) foldBadge(ctx, screen(face.center), face.i, clamp(zoom * .13, 8, 15));
+        ctx.restore();
+      }
+    }
+
+    function drawSchematicFold(ctx, surfaces, screen, zoom) {
+      const outlines = new Map();
+      for (const face of [...surfaces].sort((a, b) => a.center.z - b.center.z)) {
+        ctx.beginPath();
+        pathOf(ctx, face.points.map(screen));
+        ctx.fillStyle = faceColors[face.i];
+        ctx.globalAlpha = .25;
+        ctx.fill();
+        for (let i = 0; i < face.points.length; i++) {
+          const a = face.points[i];
+          const b = face.points[(i + 1) % face.points.length];
+          const key = [a, b].map((p) => [p.x, p.y, p.z].map((n) => Math.round(n / epsilon)).join(',')).sort().join(';');
+          if (!outlines.has(key)) outlines.set(key, { a, b, faces: [] });
+          outlines.get(key).faces.push(face.i);
+        }
+      }
+      ctx.globalAlpha = 1;
+      const segments = [...outlines.values()].flatMap(({ a, b, faces }) =>
+        projectSegment(a, b, surfaces, screen, faces).map((part) => ({ ...part, flagged: faces.some((i) => flagged.has(i)) })));
+      for (const part of segments.sort((a, b) => Number(b.hidden) - Number(a.hidden))) {
+        stroke(ctx, part, part.hidden ? '#707974' : part.flagged ? '#a6382c' : '#425b4d',
+          part.hidden ? 1.2 : part.flagged ? 2.4 : 1.45, part.hidden ? [4, 4] : []);
+      }
+      const badges = surfaces.filter((face) => Math.abs(face.n.z) > .12).map((face) => ({
+        i: face.i, center: screen(face.center), hidden: surfaces.some((other) => other !== face
+          && other.depth(face.center) > face.center.z + epsilon
+          && other.points.every((p, i) => Math.sign(other.n.z)
+            * edgeSide(p, other.points[(i + 1) % other.points.length], face.center) > epsilon)),
+      }));
+      for (const badge of badges.sort((a, b) => Number(b.hidden) - Number(a.hidden))) {
+        if (badge.hidden && badges.some((other) => !other.hidden
+          && Math.hypot(other.center.x - badge.center.x, other.center.y - badge.center.y) < 15)) continue;
+        foldBadge(ctx, badge.center, badge.i, clamp(zoom * (badge.hidden ? .10 : .13), 7, 15), badge.hidden);
+      }
+    }
+
+    function drawFoldView(canvas, pose, cameraPoint, surfaces) {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (!w || !h) return [];
+      const ctx = canvas.getContext('2d');
+      const schematic = canvas !== preview;
+      const ratio = Math.min(devicePixelRatio || 1, 2);
+      if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
+        canvas.width = Math.round(w * ratio);
+        canvas.height = Math.round(h * ratio);
+      }
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const projected = pose.faces.flat().map(cameraPoint);
+      const xs = projected.map((p) => p.x);
+      const ys = projected.map((p) => p.y);
+      const ox = (Math.min(...xs) + Math.max(...xs)) / 2;
+      const oy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const compact = canvas === reviewDiagram;
+      const flat = compact ? projected : model.squares.flat().map(cameraPoint);
+      const span = (values) => Math.max(...values) - Math.min(...values);
+      const zoom = Math.min((w - 24) / Math.max(span(xs), span(flat.map((p) => p.x))),
+        (h - (compact ? 14 : 36)) / Math.max(span(ys), span(flat.map((p) => p.y))), h * (compact ? .52 : .42));
+      const screen = (p) => ({ x: w / 2 + (p.x - ox) * zoom, y: h / 2 - (p.y - oy) * zoom });
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      if (schematic) drawSchematicFold(ctx, surfaces, screen, zoom);
+      else drawSolidFold(ctx, surfaces, screen, w, h, zoom);
+
+      const targets = pose.marks.flatMap((mark) =>
+        projectSegment(cameraPoint(mark.a), cameraPoint(mark.b), surfaces, screen, [mark.i, mark.j])
+          .filter((part) => schematic || !part.hidden).map((part) => ({ ...part, key: mark.key })))
+        .sort((a, b) => Number(b.hidden) - Number(a.hidden) || a.depth - b.depth);
+      const tapeScale = clamp(zoom / 115, .63, 1);
+      for (const tape of targets) {
+        const highlighted = tape.key === activeHinge || (!animation && !autoplay && tape.key === hoveredTape);
+        const problem = flaggedTapes.has(tape.key);
+        const dashes = tape.hidden ? [4, 4] : [];
+        stroke(ctx, tape, problem ? '#a6382c' : highlighted ? '#8c5614' : '#bd841e',
+          (tape.hidden ? (highlighted ? 4.5 : 3) : (highlighted ? 10 : 7)) * tapeScale, dashes);
+        if (!tape.hidden) stroke(ctx, tape, problem ? '#f6a392' : '#ffe19a', (highlighted ? 6 : 4) * tapeScale);
+      }
+      return targets;
+    }
+
+    function drawFold() {
+      dirty = false;
+      const { yaw, pitch } = view;
+      const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+      const camera = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+      const up = cross(camera, right);
+      const cameraPoint = (p) => ({ x: dot(p, right), y: dot(p, up), z: dot(p, camera) });
+      const pose = foldPose(model, angles);
+      const surfaces = pose.faces.map((points, i) => {
+        const n = cameraPoint(normal(points));
+        const center = cameraPoint(mean(points));
+        return { i, n, center, points: points.map(cameraPoint),
+          depth: (p) => center.z - ((p.x - center.x) * n.x + (p.y - center.y) * n.y) / n.z };
+      }).filter((surface) => Math.abs(surface.n.z) > epsilon);
+      tapeTargets = drawFoldView(preview, pose, cameraPoint, surfaces);
+      diagramTapeTargets = drawFoldView(foldDiagram, pose, cameraPoint, surfaces);
+      drawFoldView(reviewDiagram, pose, cameraPoint, surfaces);
+    }
+
+    const resizeFoldViews = new ResizeObserver(() => { dirty = true; });
+    resizeFoldViews.observe(preview);
+    resizeFoldViews.observe(foldDiagram);
+    resizeFoldViews.observe(reviewDiagram);
+    new ResizeObserver(syncDockHeight).observe(stepDock);
+    window.addEventListener('storage', (event) => {
+      if (event.key !== historyStorageKey) return;
+      loadLayoutHistory();
+      renderLayoutHistory();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && stage === 'build') renderLayoutHistory();
+    });
+    loadLayoutHistory();
+    renderLayoutHistory();
+    refreshSteps();
+    renderBoard();
+    requestAnimationFrame(frame);
+  </script>
+  <script>
+    const catPage = $('#cat-reward');
+    const catCanvas = $('#cat-canvas');
+    const catContext = catCanvas.getContext('2d');
+    const thumbnailSize = 240;
+    const catCoats = {
+      orange: { base: '#f9bf7d', dark: '#df8956', accent: '#bc633d', light: '#ffebcc', eye: '#477875', blush: '#f2a28a', ear: '#eea395' },
+      tabby: { base: '#caaa89', dark: '#7e6252', accent: '#665041', light: '#f3dfc3', eye: '#698344', blush: '#df9c87', ear: '#d89e8d' },
+      calico: { base: '#fff0d9', dark: '#db8753', accent: '#615558', light: '#fff8ed', eye: '#537b6b', blush: '#f2b29d', ear: '#eda69f' },
+      tuxedo: { base: '#464852', dark: '#373943', light: '#fff7eb', eye: '#9ebd72', blush: '#e6a2a8', ear: '#d98e9d' },
+      siamese: { base: '#ead2b7', dark: '#785446', light: '#b3836b', eye: '#7dbed4', blush: '#cf938c', ear: '#ba8386' },
+    };
+    const catEarShapes = {
+      pointed: { height: .36, outline: [[-1,0],[1,0],[.84,.27],[.14,.99],[-.08,1],[-.78,.39]] },
+      round: { height: .30, outline: [[-1,0],[1,0],[1,.47],[.80,.79],[.42,.98],[0,1],[-.45,.94],[-.82,.75],[-1,.46]] },
+      folded: { height: .27, outline: [[-1,0],[1,0],[.91,.40],[.64,.78],[-.23,1],[-.73,.72],[-1,.36]] },
+      tall: { height: .48, width: .12, lean: .025, outline: [[-1,0],[1,0],[.79,.52],[.20,.97],[-.04,1],[-.57,.67]] },
+      splayed: { height: .25, width: .14, lean: .16, outline: [[-1,0],[1,0],[.97,.33],[.53,.83],[.12,1],[-.43,.83],[-.80,.40]] },
+    };
+    const catTailShapes = {
+      short: [[.16,.37,-.48],[.19,.38,-.63],[.24,.43,-.80],[.28,.51,-.91]],
+      curled: [[.16,.36,-.48],[.25,.38,-.64],[.44,.48,-.84],[.54,.63,-1.03],[.43,.82,-1.15],[.29,.80,-1.20],[.24,.68,-1.19]],
+      raised: [[.16,.35,-.48],[.18,.45,-.66],[.24,.69,-.87],[.32,1.00,-1.01],[.34,1.27,-1.10],[.26,1.40,-1.12]],
+      drooped: [[.16,.58,-.48],[.24,.56,-.68],[.34,.46,-.87],[.45,.27,-1.02],[.56,.14,-1.18],[.74,.11,-1.33]],
+      spiral: [[.16,.34,-.48],[.21,.38,-.71],[.26,.54,-.95],[.29,.83,-1.22],[.33,.97,-1.51],[.37,.88,-1.76],[.41,.64,-1.79],[.45,.56,-1.56],[.49,.66,-1.40],[.52,.80,-1.46]],
+    };
+    const catAccessories = {
+      none: null,
+      bow: { band: '#457776', badge: '#569e94' },
+      bell: { band: '#a94d55', badge: '#f7c754' },
+      scarf: { band: '#535e9d', badge: '#e5d1f3' },
+    };
+    const catFrames = {
+      front: [[1,0,0],[0,-1,0]], right: [[0,0,-1],[0,-1,0]], back: [[-1,0,0],[0,-1,0]],
+      left: [[0,0,1],[0,-1,0]], top: [[1,0,0],[0,0,1]], bottom: [[1,0,0],[0,0,-1]],
+    };
+    const catHome = { yaw: .61, pitch: .33 };
+    const catView = { ...catHome, goalYaw: catHome.yaw, goalPitch: catHome.pitch };
+    const outfit = { coat: 'orange', ears: 'pointed', tail: 'curled', accessory: 'none' };
+    const catOptions = document.querySelectorAll('[data-cat-option]');
+    const catParts = { coat: '花色', ears: '耳朵', tail: '尾巴', accessory: '配饰' };
+    const outfitStorage = 'cube-fold-cat-outfit-v1';
+    const claimedChoices = new Map();
+    let catStorageAvailable = true;
+    let catRewardKey = '';
+    let catActive = false;
+    let catShape = [];
+    let catPaint = '';
+    const catTextures = new Map();
+    let catFrame = 0;
+
+    function catRewardForAttempt(key) {
+      const reward = claimedChoices.get(key);
+      // An already submitted prediction cannot renew a reward just by waiting.
+      if (reward && firstPrediction?.submittedAt < reward.nextAt) return reward;
+      return null;
+    }
+
+    function catChoicesLeft(key) {
+      const reward = catRewardForAttempt(key);
+      if (reward && firstPrediction?.submittedAt < reward.eligibleFrom) return [];
+      return Object.keys(catParts).filter((part) => !reward?.used.has(part));
+    }
+
+    function loadCatOutfit() {
+      if (!catStorageAvailable) return;
+      try {
+        const saved = JSON.parse(localStorage.getItem(outfitStorage));
+        const valid = { coat: catCoats, ears: catEarShapes, tail: catTailShapes, accessory: catAccessories };
+        for (const part of Object.keys(catParts)) {
+          if (Object.hasOwn(valid[part], saved?.outfit?.[part])) outfit[part] = saved.outfit[part];
+        }
+        claimedChoices.clear();
+        // Older records have no timestamp, so those layouts are eligible on a new attempt.
+        if (saved?.version !== 3) return;
+        for (const [key, reward] of Object.entries(saved.layouts || {})) {
+          if (!Number.isFinite(reward?.nextAt) || !Array.isArray(reward.used)) continue;
+          const used = new Set(reward.used.filter((part) => Object.hasOwn(catParts, part)));
+          const eligibleFrom = Number.isFinite(reward.eligibleFrom) ? reward.eligibleFrom : 0;
+          if (used.size) claimedChoices.set(key, { nextAt: reward.nextAt, eligibleFrom, used });
+        }
+      } catch {
+        catStorageAvailable = false;
+      }
+    }
+
+    function saveCatOutfit() {
+      if (!catStorageAvailable) return;
+      try {
+        localStorage.setItem(outfitStorage, JSON.stringify({
+          version: 3,
+          outfit,
+          layouts: Object.fromEntries([...claimedChoices].map(([key, { nextAt, eligibleFrom, used }]) =>
+            [key, { nextAt, eligibleFrom, used: [...used] }])),
+        }));
+      } catch {
+        catStorageAvailable = false;
+      }
+    }
+
+    function updateCatEntry() {
+      $('#open-cat').textContent = catChoicesLeft(layoutKey(positions)).length
+        ? '给正方体小猫换装' : '看看正方体小猫';
+    }
+
+    function resetCatView() {
+      Object.assign(catView, catHome, { goalYaw: catHome.yaw, goalPitch: catHome.pitch });
+    }
+
+    function reflectOutfit() {
+      const left = catChoicesLeft(catRewardKey);
+      const names = [];
+      for (const option of catOptions) {
+        const part = option.dataset.catOption;
+        const picked = outfit[part] === option.dataset.value;
+        option.setAttribute('aria-pressed', picked);
+        option.disabled = !left.includes(part);
+        if (picked) names.push(option.textContent.trim());
+      }
+      for (const state of document.querySelectorAll('[data-cat-state]')) {
+        state.textContent = left.includes(state.dataset.catState) ? '可选一次' : '已选定';
+      }
+      catCanvas.setAttribute('aria-label', '正方体小猫，' + names.join('、'));
+      const nextAt = catRewardForAttempt(catRewardKey)?.nextAt;
+      let message = left.length ? '点选即确认。本轮还能选' + left.map((part) => catParts[part]).join('、') + '。'
+        : '这一轮的换装机会已用完。';
+      if (!nextAt) {
+        message += '第一次点选满 24 小时后，重新拼出同一种展开图并全对，就能再换装。';
+      } else if (Date.now() < nextAt) {
+        const nextMinute = Math.ceil(nextAt / 60000) * 60000;
+        message += '同一种展开图可在 ' + layoutTimeFormat.format(nextMinute) + ' 后重新挑战，答全对就能再换装。';
+      } else {
+        message += '同一种展开图现在可以重新挑战，答全对就能再换装。';
+      }
+      note('#cat-reward-status', message + ' 换一种展开图并全对，可以立即再换装。');
+    }
+
+    button('open-cat', () => {
+      if (!outcome?.ok || !reviewGrade?.allCorrect) return;
+      loadCatOutfit();
+      catRewardKey = layoutKey(positions);
+      catActive = true;
+      stepDock.hidden = true;
+      workspace.hidden = true;
+      $('#screen-toggle').hidden = true;
+      catPage.hidden = false;
+      reflectOutfit();
+      rebuildCat();
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      $('#cat-title').focus({ preventScroll: true });
+    });
+
+    function leaveCatPage() {
+      catActive = false;
+      catPage.hidden = true;
+      stepDock.hidden = false;
+      workspace.hidden = false;
+      dirty = true;
+    }
+
+    button('close-cat', () => {
+      leaveCatPage();
+      refreshSteps();
+      updateCatEntry();
+      $('#open-cat').focus();
+    });
+
+    button('cat-new-round', () => {
+      leaveCatPage();
+      startNewRound();
+    });
+
+    for (const option of catOptions) option.addEventListener('click', () => {
+      if (!catActive) return;
+      loadCatOutfit();
+      const part = option.dataset.catOption;
+      if (catChoicesLeft(catRewardKey).includes(part)) {
+        const reward = catRewardForAttempt(catRewardKey) || {
+          nextAt: Date.now() + oneDay,
+          eligibleFrom: claimedChoices.get(catRewardKey)?.nextAt ?? 0,
+          used: new Set(),
+        };
+        reward.used.add(part);
+        claimedChoices.set(catRewardKey, reward);
+        outfit[part] = option.dataset.value;
+        saveCatOutfit();
+      }
+      reflectOutfit();
+      rebuildCat();
+    });
+
+    window.addEventListener('storage', (event) => {
+      if (event.key !== outfitStorage) return;
+      loadCatOutfit();
+      if (catActive) {
+        reflectOutfit();
+        rebuildCat();
+      } else if (reviewGrade?.allCorrect) {
+        updateCatEntry();
+      }
+    });
+
+    for (const control of document.querySelectorAll('[data-cat-camera]')) control.addEventListener('click', () => {
+      const direction = control.dataset.catCamera;
+      const step = Math.PI / 12;
+      if (direction === 'reset') {
+        catView.goalYaw = catHome.yaw + Math.round((catView.yaw - catHome.yaw) / (2 * Math.PI)) * 2 * Math.PI;
+        catView.goalPitch = catHome.pitch;
+      } else if (direction === 'left' || direction === 'right') {
+        catView.goalYaw += direction === 'left' ? step : -step;
+      } else {
+        catView.goalPitch = clamp(catView.goalPitch + (direction === 'down' ? step : -step), -1.2, 1.52);
+      }
+      requestCatFrame();
+    });
+
+    function surfacePiece(points, normal, color, options = {}) {
+      return { points, normal, color, ...options };
+    }
+
+    function aroundVolume(points, middle, color, options) {
+      let normal = cross(sub(points[1], points[0]), sub(points.at(-1), points[0]));
+      if (length(normal) < epsilon) return [];
+      normal = unit(normal);
+      if (dot(normal, sub(mean(points), middle)) < 0) normal = scale(normal, -1);
+      return [surfacePiece(points, normal, color, options)];
+    }
+
+    function makeCatBody(coat) {
+      return outcome.sides.map((side, id) => {
+        const center = mean(outcome.pose.faces[id]);
+        const [horizontal, vertical] = catFrames[side.value];
+        const u = scale(horizontal, .5);
+        const v = scale(vertical, .5);
+        const points = [sub(sub(center,u),v), sub(add(center,u),v), add(add(center,u),v), add(sub(center,u),v)];
+        return surfacePiece(points, cross(vertical, horizontal), coat.base,
+          { texture: catTextures.get(side.value), border: true });
+      });
+    }
+
+    function makeCatEars(coat) {
+      const { height, width = .142, lean = .046, outline } = catEarShapes[outfit.ears];
+      const folded = outfit.ears === 'folded';
+      const slant = folded ? .13 : .04;
+      return [-1, 1].flatMap((sign) => {
+        const x = sign * .267;
+        const earPoint = ([u, v], z) => [x + width * u + sign * lean * v, 1 + height * v, z - slant * v];
+        const front = outline.map((p) => earPoint(p, .365));
+        const back = outline.map((p) => earPoint(p, .257));
+        const middle = mean([...front, ...back]);
+        const frontNormal = unit([0, slant / height, 1]);
+        const facing = sign < 0 && outfit.coat === 'calico' ? coat.accent : coat.dark;
+        const parts = [
+          surfacePiece(front, frontNormal, facing, { border: true }),
+          surfacePiece(back, scale(frontNormal, -1), coat.base, { border: true }),
+        ];
+        for (let i = 0; i < front.length; i++) {
+          const j = (i + 1) % front.length;
+          parts.push(...aroundVolume([front[i], front[j], back[j], back[i]], middle, facing));
+        }
+        const lining = outline.map(([u, v]) => earPoint([.66 * u, .14 + .66 * v], .368));
+        parts.push(surfacePiece(lining, frontNormal, coat.ear));
+        if (folded) {
+          const flap = [[-.76,.69],[-.23,1],[.64,.78],[.35,.52]].map((p) => earPoint(p, .371));
+          parts.push(surfacePiece(flap, frontNormal, coat.light, { border: true }));
+        }
+        return parts;
+      });
+    }
+
+    function tailCurve(points, t) {
+      const at = t * (points.length - 1);
+      const start = Math.min(Math.floor(at), points.length - 2);
+      const s = at - start;
+      const [a, b, c, d] = [-1,0,1,2].map((n) => points[clamp(start + n, 0, points.length - 1)]);
+      return b.map((q,i) => .5 * (
+        2*q + (c[i]-a[i])*s + (2*a[i]-5*q+4*c[i]-d[i])*s*s + (3*q-a[i]-3*c[i]+d[i])*s*s*s
+      ));
+    }
+
+    function makeCatTail(coat) {
+      const points = catTailShapes[outfit.tail];
+      const count = outfit.tail === 'short' ? 7 : Math.max(13, points.length * 2 - 1);
+      const facets = 8;
+      const centers = Array.from({ length: count + 1 }, (_, i) => tailCurve(points, i / count));
+      const rings = centers.map((p, i) => {
+        const tangent = unit(sub(centers[Math.min(count, i + 1)], centers[Math.max(0, i - 1)]));
+        const across = unit(cross(tangent, [1,0,0]));
+        const up = cross(tangent, across);
+        const radius = (.087 - .032 * i / count) * (i === count ? .65 : 1);
+        return Array.from({ length: facets }, (_, j) => {
+          const angle = j * Math.PI * 2 / facets;
+          return add(p, add(scale(across, Math.cos(angle) * radius), scale(up, Math.sin(angle) * radius)));
+        });
+      });
+      const parts = [];
+      for (let i = 0; i < count; i++) {
+        const middle = mean([centers[i], centers[i + 1]]);
+        const band = outfit.coat === 'calico' ? (i / count > .7 ? coat.accent : i / count > .35 ? coat.dark : coat.base)
+          : outfit.coat === 'siamese' ? coat.dark : (i % 3 === 2 || i === count - 1 ? coat.dark : coat.base);
+        for (let j = 0; j < facets; j++) {
+          const k = (j + 1) % facets;
+          parts.push(...aroundVolume([rings[i][j], rings[i][k], rings[i+1][k], rings[i+1][j]], middle, band));
+        }
+      }
+      const lastDirection = unit(sub(centers[count], centers[count - 1]));
+      parts.push(surfacePiece(rings[count], lastDirection, outfit.coat === 'calico' ? coat.accent : coat.dark));
+      return parts;
+    }
+
+    function rebuildCat() {
+      const coat = catCoats[outfit.coat];
+      const paint = outfit.coat + '/' + outfit.accessory;
+      if (catPaint !== paint) {
+        catPaint = paint;
+        for (const side of Object.keys(catFrames)) catTextures.set(side, paintCatFace(side, coat));
+      }
+      catShape = [...makeCatBody(coat), ...makeCatEars(coat), ...makeCatTail(coat)];
+      requestCatFrame();
+    }
+
+    function patchOf(g, points, color) {
+      const halfway = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      g.beginPath();
+      g.moveTo(...halfway(points.at(-1), points[0]));
+      points.forEach((point, i) => g.quadraticCurveTo(...point, ...halfway(point, points[(i + 1) % points.length])));
+      g.closePath();
+      g.fillStyle = color;
+      g.fill();
+    }
+
+    function catOval(g, x, y, rx, ry, color, rotation = 0) {
+      g.beginPath();
+      g.ellipse(x, y, rx, ry, rotation, 0, Math.PI * 2);
+      g.fillStyle = color;
+      g.fill();
+    }
+
+    function paintCatAccessory(g, side) {
+      const type = outfit.accessory;
+      const accessory = catAccessories[type];
+      if (!accessory || side === 'top' || side === 'bottom') return;
+      const { band, badge } = accessory;
+      g.fillStyle = band;
+      if (type !== 'bow') g.fillRect(0, .892, 1, type === 'scarf' ? .06 : .028);
+      if (side !== 'front') return;
+      if (type === 'bow') {
+        for (const sign of [-1, 1]) {
+          patchOf(g, [[.5,.9],[.5 + sign*.185,.833],[.5 + sign*.177,.970],[.5,.941]], badge);
+        }
+        catOval(g,.5,.919,.048,.040,band);
+      } else if (type === 'bell') {
+        catOval(g,.5,.934,.057,.048,'#b27234');
+        catOval(g,.5,.929,.052,.043,badge);
+        catOval(g,.482,.915,.014,.010,'#fff0ac');
+        catOval(g,.5,.947,.023,.006,'#754931');
+      } else {
+        patchOf(g, [[.57,.897],[.71,.897],[.80,1],[.64,1]], band);
+        g.fillStyle = badge;
+        g.fillRect(0,.906,1,.014);
+        patchOf(g, [[.661,.966],[.769,.966],[.782,.982],[.675,.982]], badge);
+      }
+    }
+
+    function paintCatFace(side, coat) {
+      const texture = document.createElement('canvas');
+      texture.width = texture.height = thumbnailSize;
+      const g = texture.getContext('2d');
+      g.scale(thumbnailSize, thumbnailSize);
+      g.fillStyle = coat.base;
+      g.fillRect(0, 0, 1, 1);
+      if (outfit.coat === 'calico') {
+        const mainPatch = {
+          front: [[0,0],[.60,0],[.48,.18],[.33,.35],[.11,.33],[-.1,.52]],
+          right: [[.45,-.1],[1,-.05],[1,.76],[.78,.69],[.54,.42],[.45,.24]],
+          back: [[.30,-.1],[.90,-.1],[1,.49],[.6,.55],[.26,.40],[.16,.20]],
+          left: [[-.1,.08],[.43,.0],[.50,.24],[.33,.52],[.0,.65]],
+          top: [[-.1,0],[.55,0],[.43,.38],[.23,.58],[0,.68],[-.1,.60]],
+          bottom: [[-.1,.34],[.36,.29],[.47,.52],[.28,1],[-.1,1]],
+        };
+        patchOf(g, mainPatch[side], side === 'left' ? coat.accent : coat.dark);
+        patchOf(g, [[.76,.93],[.69,.69],[.92,.56],[1,.65],[1,1],[.80,1]],
+          side === 'left' ? coat.dark : coat.accent);
+      } else if (outfit.coat === 'tuxedo') {
+        if (side === 'front') {
+          patchOf(g, [[.42,.27],[.50,.22],[.58,.27],[.56,.51],[.74,.68],[.94,1],[.06,1],[.26,.68],[.44,.51]], coat.light);
+        } else if (side === 'left' || side === 'right' || side === 'bottom') {
+          patchOf(g, [[-.1,.90],[.30,.62],[.60,.76],[.85,.92],[1.1,1.04],[-.1,1.1]], coat.light);
+        }
+      } else if (outfit.coat === 'siamese') {
+        if (side === 'front') catOval(g,.50,.58,.42,.39,coat.dark);
+        if (side === 'left' || side === 'right') {
+          const frontEdge = side === 'right' ? 0 : 1;
+          catOval(g,frontEdge,.60,.24,.34,coat.dark);
+        }
+      } else if (side === 'front' || side === 'top') {
+        for (const [x, tilt, size] of [[.36,-.055,.20],[.50,0,.25],[.64,.055,.20]]) {
+          patchOf(g, [[x-.05,-.07],[x+.05,-.06],[x+tilt*.6,.16],[x+tilt,size]], coat.dark);
+        }
+        if (side === 'front') {
+          for (const sign of [1, -1]) {
+            const x = (p) => .5 + sign * p;
+            patchOf(g, [[x(.51),.32],[x(.51),.44],[x(.40),.43],[x(.33),.36]], coat.dark);
+            patchOf(g, [[x(.51),.49],[x(.51),.59],[x(.42),.57],[x(.36),.53]], coat.dark);
+          }
+        }
+      } else if (side !== 'bottom') {
+        for (const [x, lean, size] of [[.22,.1,.43],[.49,-.04,.56],[.76,.08,.36]]) {
+          patchOf(g, [[x-.07,-.08],[x+.07,-.04],[x+.045,.21],[x+lean,size],[x-.055,.28]], coat.dark);
+        }
+        patchOf(g, [[.72,.99],[1.03,.85],[1.02,1.07],[.79,1.04]], coat.dark);
+      }
+      if (side === 'front') {
+        catOval(g,.5,.76,.33,.22,coat.light);
+        for (const x of [.32,.68]) {
+          catOval(g,x,.45,.080,.108,'#3a2d2a');
+          catOval(g,x,.46,.060,.083,coat.eye);
+          catOval(g,x+.006,.455,.035,.070,'#263331');
+          catOval(g,x-.018,.412,.018,.025,'#fff9e9');
+          catOval(g,x+.023,.473,.009,.012,'#fff9e9');
+          catOval(g,x < .5 ? .225 : .775,.60,.073,.046,coat.blush);
+        }
+        patchOf(g, [[.425,.608],[.575,.608],[.520,.682],[.480,.682]], '#9c5555');
+        g.beginPath();
+        g.moveTo(.50,.661); g.lineTo(.50,.706);
+        g.quadraticCurveTo(.46,.762,.420,.729);
+        g.moveTo(.50,.706); g.quadraticCurveTo(.54,.762,.580,.729);
+        g.strokeStyle = '#754b3f';
+        g.lineWidth = .014;
+        g.lineCap = 'round';
+        g.stroke();
+        for (const sign of [-1,1]) {
+          g.beginPath();
+          for (const [y, tip] of [[.674,.642],[.723,.732],[.771,.82]]) {
+            g.moveTo(.5 + sign * .20, y);
+            g.quadraticCurveTo(.5 + sign * .29, y, .5 + sign * .43, tip);
+          }
+          g.lineWidth = .0105;
+          g.stroke();
+        }
+      }
+      if (side === 'left' || side === 'right') {
+        const x = side === 'right' ? .24 : .76;
+        catOval(g,x,.82,.121,.116,coat.light);
+        for (const dx of [-.071,0,.071]) catOval(g,x+dx,.743,.030,.033,coat.light);
+        catOval(g,x,.84,.058,.040,coat.blush);
+        for (const dx of [-.070,0,.070]) catOval(g,x+dx,.768,.021,.024,coat.blush);
+      }
+      paintCatAccessory(g, side);
+      return texture;
+    }
+
+    function requestCatFrame() {
+      if (catActive && !catFrame) catFrame = requestAnimationFrame(redrawCat);
+    }
+
+    function redrawCat() {
+      catFrame = 0;
+      if (!catActive) return;
+      catView.yaw += (catView.goalYaw - catView.yaw) * .24;
+      catView.pitch += (catView.goalPitch - catView.pitch) * .24;
+      drawCatPreview();
+      if (Math.abs(catView.goalYaw - catView.yaw) + Math.abs(catView.goalPitch - catView.pitch) > .003) {
+        requestCatFrame();
+      }
+    }
+
+    function catBounds(points) {
+      const xs = points.map((p) => p.x);
+      const ys = points.map((p) => p.y);
+      return { left: Math.min(...xs), right: Math.max(...xs), low: Math.min(...ys), high: Math.max(...ys) };
+    }
+
+    function drawCatPreview() {
+      const w = catCanvas.clientWidth;
+      const h = catCanvas.clientHeight;
+      if (!w || !h || !catShape.length) return;
+      const ctx = catContext;
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      if (catCanvas.width !== Math.round(w * dpr) || catCanvas.height !== Math.round(h * dpr)) {
+        catCanvas.width = Math.round(w * dpr);
+        catCanvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineJoin = 'round';
+      const { yaw, pitch } = catView;
+      const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+      const camera = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+      const up = cross(camera, right);
+      const project = (p) => ({ x: dot(p, right), y: dot(p, up), z: dot(p, camera) });
+      const spread = catBounds(catShape.flatMap((face) => face.points.map(project)));
+      const ox = (spread.left + spread.right) / 2;
+      const oy = (spread.low + spread.high) / 2;
+      const zoom = Math.min((w - 56) / (spread.right - spread.left), (h - 57) / (spread.high - spread.low), h * .53);
+      const screen = (p) => ({ x: w / 2 + (p.x - ox) * zoom, y: h * .47 - (p.y - oy) * zoom });
+      if (pitch > .02) {
+        const floor = Array.from({ length: 40 }, (_, i) => {
+          const angle = i * Math.PI / 20;
+          return screen(project([.10 + .70 * Math.cos(angle), -.019, -.09 + .59 * Math.sin(angle)]));
+        });
+        ctx.save();
+        ctx.shadowColor = '#72614848';
+        ctx.shadowBlur = 19;
+        ctx.fillStyle = 'rgba(103, 87, 63,' + clamp(pitch, 0, .36) * .54 + ')';
+        ctx.beginPath();
+        pathOf(ctx,floor);
+        ctx.fill();
+        ctx.restore();
+      }
+      const light = unit([-.42, .82, .38]);
+      const faces = catShape.filter((face) => dot(face.normal, camera) > epsilon).map((face) => {
+        const points = face.points.map(project);
+        const n = project(face.normal);
+        const p = points[0];
+        return { ...face, view: points, extent: catBounds(points),
+          depth: (q) => p.z - ((q.x - p.x) * n.x + (q.y - p.y) * n.y) / n.z };
+      });
+      for (const face of faces) {
+        const points = face.view.map(screen);
+        ctx.save();
+        ctx.beginPath();
+        pathOf(ctx, points);
+        ctx.clip();
+        const a = face.extent;
+        for (const blocker of faces) {
+          const b = blocker.extent;
+          if (blocker === face || a.left >= b.right || b.left >= a.right || a.low >= b.high || b.low >= a.high) continue;
+          const hidden = depthClip(blocker.view, (p) => blocker.depth(p) - face.depth(p) - epsilon);
+          if (hidden.length < 3) continue;
+          ctx.beginPath();
+          ctx.rect(0, 0, w, h);
+          pathOf(ctx, hidden.map(screen));
+          ctx.clip('evenodd');
+        }
+        if (face.texture) {
+          const [p, east, , south] = points;
+          ctx.save();
+          ctx.transform((east.x-p.x)/thumbnailSize,(east.y-p.y)/thumbnailSize,
+            (south.x-p.x)/thumbnailSize,(south.y-p.y)/thumbnailSize,p.x,p.y);
+          ctx.drawImage(face.texture,0,0);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = face.color;
+          ctx.fillRect(0, 0, w, h);
+        }
+        const shade = .17 * (1 - Math.max(0, dot(face.normal, light)));
+        ctx.fillStyle = 'rgba(63,45,43,' + shade + ')';
+        ctx.fillRect(0,0,w,h);
+        if (face.border) {
+          ctx.beginPath();
+          pathOf(ctx, points);
+          ctx.strokeStyle = '#654f43';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    loadCatOutfit();
+    new ResizeObserver(requestCatFrame).observe(catCanvas);
+  </script>
+</body>
+</html>

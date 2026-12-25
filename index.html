@@ -41,6 +41,7 @@
     .visual[data-type="wall"] { background: #e2eff0; }
     .visual[data-type="bricks"] { background: #f6eccd; }
     .visual[data-type="net"] { background: #e3efe0; }
+    .visual[data-type="fold"] { background: #eee8f4; }
     .visual > span { display: block; }
     .visual[data-type="wall"] > span {
       width: 105px; height: 64px; border: 1.5px solid #36666c; border-radius: 4px; position: relative;
@@ -55,6 +56,11 @@
     .visual[data-type="bricks"] > span::before, .visual[data-type="bricks"] > span::after { content: ""; position: absolute; width: 1.5px; height: 100%; background: #645432; left: 50%; }
     .visual[data-type="bricks"] > span::after { left: 83.333%; }
     .visual[data-type="net"] > span { width: 22px; height: 22px; border-radius: 2px; background: #42866b; transform: translateY(-11px); box-shadow: 0 -22px #7cbfa1, -22px 0 #7cbfa1, 22px 0 #e4b36b, 0 22px #80a9ca, 0 44px #a796c3; }
+    .visual[data-type="fold"] > span {
+      width: 77px; height: 78px;
+      background: conic-gradient(at 50% 47%, #c2a9de 0 62deg, #715497 62deg 180deg, #9378b7 180deg 298deg, #c2a9de 298deg);
+      clip-path: polygon(50% 0, 95% 23%, 95% 73%, 50% 98%, 5% 73%, 5% 23%);
+    }
     .card-copy { display: flex; flex: 1; flex-direction: column; gap: 7px; padding: 16px; }
     .card h2 { font-size: 1.14rem; line-height: 1.35; }
     .card p { color: var(--muted); line-height: 1.6; font-size: .89rem; }
@@ -66,7 +72,7 @@
       .search { flex: 1 0 100%; }
     }
   </style>
-  <script defer src="tools.js"></script>
+  <script defer src="tools.js?v=4"></script>
 </head>
 <body>
   <main class="shell">

@@ -24,4 +24,12 @@ const mathTools = [
     illustration: 'net',
     keywords: '展开图 折叠 空间想象 纸盒 相邻面 相对面',
   },
+  {
+    title: '正方体拼折实验室',
+    topic: '立体几何',
+    description: '用胶布拼起六张纸片，猜猜哪些面相邻、相对，再折起来验证。',
+    page: 'cube-fold.html',
+    illustration: 'fold',
+    keywords: '展开图 折叠 空间想象 拼摆 胶布 相邻面 相对面 正方体小猫',
+  },
 ];
